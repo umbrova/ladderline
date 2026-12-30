@@ -200,3 +200,61 @@ export class LadderInUseError extends LadderlineError {
     );
   }
 }
+
+export class InvalidPersonNameError extends LadderlineError {
+  constructor(name: string, slug: string) {
+    super(
+      slug === ""
+        ? `Can't track "${name}": a person's ID becomes their folder name, and this name gives an empty ID (only the letters a–z and digits 0–9 are kept).`
+        : `Can't track "${name}": its ID "${slug}" is a folder name reserved for Ladderline itself.`,
+      slug === ""
+        ? `Nothing was changed. Include a Latin-letter spelling in the name, for example "प्रिया (Priya)" — the ID is then made from that part.`
+        : `Nothing was changed. Add a surname or initial, for example: ladderline track "${name} K." …`
+    );
+  }
+}
+
+export class UnsafePersonFolderError extends LadderlineError {
+  constructor(name: string, action: "archive" | "purge", path: string) {
+    super(
+      `Refusing to ${action} "${name}": its folder would be "${path}", which isn't one person's folder inside the workspace.`,
+      `Nothing was changed. This can happen with a workspace made by an older version — move or delete that person's files by hand.`
+    );
+  }
+}
+
+export class InvalidDateError extends LadderlineError {
+  constructor(value: string, label: string) {
+    super(
+      `"${value}" isn't a valid ${label}: use a real calendar date in YYYY-MM-DD form.`,
+      `For example 2026-02-10. Nothing was changed.`
+    );
+  }
+}
+
+export class InvalidCycleNameError extends LadderlineError {
+  constructor(name: string) {
+    super(
+      `"${name}" can't be used as a folder name, and cycle names become folders under cases/.`,
+      `Use letters, digits, spaces, dots, dashes or underscores, for example 2026-Q1. Avoid / \\ : * ? " < > |, names made only of dots, and a trailing dot or space.`
+    );
+  }
+}
+
+export class InvalidNoteFilenameError extends LadderlineError {
+  constructor(filename: string, personName: string) {
+    super(
+      `"${filename}" isn't the name of a note file in ${personName}'s folder.`,
+      `--filename takes just the file name of a .md note, like 2026-02-10-reliability.md — no folders and no "..". Nothing was changed.`
+    );
+  }
+}
+
+export class UnsafeImportEntryError extends LadderlineError {
+  constructor(entryName: string) {
+    super(
+      `The zip contains "${entryName}", which would be written outside the ladderline/ folder.`,
+      `Nothing was imported. Only import zips made by ladderline export, or check this one by hand.`
+    );
+  }
+}

@@ -1,3 +1,13 @@
+// Escapes text for HTML, including inside quoted attributes. Every value that
+// comes from the workspace (names, notes, tags, file names, cycles, errors) goes
+// through this before it is put into innerHTML — notes are plain files that
+// anyone can write, so their text must never be treated as markup.
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[ch]));
+}
+
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -33,9 +43,9 @@ async function loadPeople() {
   }
 
   list.innerHTML = people.map(p =>
-    `<div class="person-item" data-slug="${p.slug}">
-       <p class="person-name">${p.name}</p>
-       <p class="person-relationship">${p.as}</p>
+    `<div class="person-item" data-slug="${esc(p.slug)}">
+       <p class="person-name">${esc(p.name)}</p>
+       <p class="person-relationship">${esc(p.as)}</p>
      </div>`
   ).join("");
 
@@ -55,7 +65,7 @@ async function selectPerson(slug) {
     el.classList.toggle("active", el.dataset.slug === slug);
   });
 
-  const res = await fetch(`/api/people/${slug}/overview`);
+  const res = await fetch(`/api/people/${encodeURIComponent(slug)}/overview`);
   const data = await res.json();
 
   if (latestPersonRequest !== slug) return;
@@ -63,7 +73,7 @@ async function selectPerson(slug) {
   const main = document.getElementById("main");
 
   if (data.error) {
-    main.innerHTML = `<div class="empty-state">${data.error}</div>`;
+    main.innerHTML = `<div class="empty-state">${esc(data.error)}</div>`;
     return;
   }
 
@@ -72,20 +82,20 @@ async function selectPerson(slug) {
     return `
       <div class="section-row ${isEmpty ? "empty" : ""}">
         <div>
-          <p class="tag-name">${s.tagName}</p>
-          <p class="tag-snippet">${isEmpty ? "No evidence logged yet." : s.latestSnippet}</p>
+          <p class="tag-name">${esc(s.tagName)}</p>
+          <p class="tag-snippet">${isEmpty ? "No evidence logged yet." : esc(s.latestSnippet)}</p>
         </div>
-        <span class="count-badge ${isEmpty ? "zero" : ""}">${s.noteCount} note${s.noteCount === 1 ? "" : "s"}</span>
-        <span class="last-date">${s.lastDate ?? "—"}</span>
+        <span class="count-badge ${isEmpty ? "zero" : ""}">${esc(s.noteCount)} note${s.noteCount === 1 ? "" : "s"}</span>
+        <span class="last-date">${esc(s.lastDate ?? "—")}</span>
       </div>`;
   }).join("");
 
   main.innerHTML = `
     <div class="main-header">
-      <h2>${data.personName}</h2>
-      <span class="ladder-name">${data.ladderName}</span>
+      <h2>${esc(data.personName)}</h2>
+      <span class="ladder-name">${esc(data.ladderName)}</span>
     </div>
-    <p class="subtitle">${data.totalNotes} note${data.totalNotes === 1 ? "" : "s"} logged, all time</p>
+    <p class="subtitle">${esc(data.totalNotes)} note${data.totalNotes === 1 ? "" : "s"} logged, all time</p>
     ${rows}
   `;
 }
@@ -100,15 +110,15 @@ async function loadTeamGrid() {
     return;
   }
 
-  const header = `<tr><th>Person</th>${data.tags.map(t => `<th>${t.name}</th>`).join("")}</tr>`;
+  const header = `<tr><th>Person</th>${data.tags.map(t => `<th>${esc(t.name)}</th>`).join("")}</tr>`;
   const rows = data.rows.map(row => {
     const cells = data.tags.map(t => {
       const cell = row.cells[t.id];
       if (cell === null) return `<td class="cell-na">—</td>`;
       const zero = cell.noteCount === 0;
-      return `<td><span class="cell-count ${zero ? "zero" : ""}">${cell.noteCount}</span>${cell.lastDate ? ` <span class="last-date">(${cell.lastDate})</span>` : ""}</td>`;
+      return `<td><span class="cell-count ${zero ? "zero" : ""}">${esc(cell.noteCount)}</span>${cell.lastDate ? ` <span class="last-date">(${esc(cell.lastDate)})</span>` : ""}</td>`;
     }).join("");
-    return `<tr><td>${row.name}</td>${cells}</tr>`;
+    return `<tr><td>${esc(row.name)}</td>${cells}</tr>`;
   }).join("");
 
   panel.innerHTML = `<table class="grid">${header}${rows}</table>`;
@@ -140,23 +150,23 @@ async function loadNotes(filters = {}) {
     rows = notes.map((n, i) => `
         <div class="note-row" data-idx="${i}">
           <div class="note-row-summary">
-            <span><strong>${n.date}</strong> — ${n.personName} — ${n.tag ?? "(notag)"}</span>
+            <span><strong>${esc(n.date)}</strong> — ${esc(n.personName)} — ${esc(n.tag ?? "(notag)")}</span>
             <span class="note-row-chevron">▾</span>
           </div>
           <div class="note-row-raw">
             <div class="meta-grid">
-              <div class="meta-item"><span class="meta-label">Person</span><span class="meta-value">${n.personName}</span></div>
-              <div class="meta-item"><span class="meta-label">Filename</span><span class="meta-value">${n.filename}</span></div>
-              <div class="meta-item"><span class="meta-label">Tag</span><span class="meta-value">${n.tag ?? "(none)"}</span></div>
-              <div class="meta-item"><span class="meta-label">Cycle</span><span class="meta-value">${n.cycle ?? "(none)"}</span></div>
+              <div class="meta-item"><span class="meta-label">Person</span><span class="meta-value">${esc(n.personName)}</span></div>
+              <div class="meta-item"><span class="meta-label">Filename</span><span class="meta-value">${esc(n.filename)}</span></div>
+              <div class="meta-item"><span class="meta-label">Tag</span><span class="meta-value">${esc(n.tag ?? "(none)")}</span></div>
+              <div class="meta-item"><span class="meta-label">Cycle</span><span class="meta-value">${esc(n.cycle ?? "(none)")}</span></div>
             </div>
-            <div class="note-body">${n.body}</div>
+            <div class="note-body">${esc(n.body)}</div>
           </div>
         </div>`).join("");
   }
 
   const personOptions = notesPeopleCache.map(p =>
-    `<option value="${p.name}" ${filters.person === p.name ? "selected" : ""}>${p.name}</option>`
+    `<option value="${esc(p.name)}" ${filters.person === p.name ? "selected" : ""}>${esc(p.name)}</option>`
   ).join("");
 
   const noNotesAtAll = notesTotalCount === 0 ? "disabled" : "";
@@ -202,32 +212,32 @@ async function loadInsights() {
     ? '<p style="font-size:12px;color:var(--muted);">Nothing is stale — nice.</p>'
     : data.goingStale.slice(0, 10).map(s => `
         <div class="stale-row">
-          <span>${s.personName} — ${s.tagName}</span>
-          <span class="warn">${s.daysSinceLastNote === null ? "no notes yet" : `no notes in ${s.daysSinceLastNote} days`}</span>
+          <span>${esc(s.personName)} — ${esc(s.tagName)}</span>
+          <span class="warn">${s.daysSinceLastNote === null ? "no notes yet" : `no notes in ${esc(s.daysSinceLastNote)} days`}</span>
         </div>`).join("");
 
   const maxCount = Math.max(1, ...data.cadence.map(c => c.count));
   const chartBars = data.cadence.map(c => `
-    <div class="chart-bar" style="height:${(c.count / maxCount) * 100}px;">
-      <span class="bar-label">${c.count}</span>
+    <div class="chart-bar" style="height:${esc((c.count / maxCount) * 100)}px;">
+      <span class="bar-label">${esc(c.count)}</span>
     </div>`).join("");
 
   const readinessRows = data.cycleReadiness.length === 0
     ? '<p style="font-size:12px;color:var(--muted);">No cycles defined yet.</p>'
     : data.cycleReadiness.map(c => `
         <div class="stale-row">
-          <span>${c.cycleName}</span>
-          <span>${c.readyCount} of ${c.totalPeople} fully covered</span>
+          <span>${esc(c.cycleName)}</span>
+          <span>${esc(c.readyCount)} of ${esc(c.totalPeople)} fully covered</span>
         </div>`).join("");
 
   panel.innerHTML = `
     <div class="insight-cards">
       <div class="insight-card">
-        <p class="big">${data.coverage.percent}%</p>
-        <p class="label">Coverage (${data.coverage.withEvidence} of ${data.coverage.total} tag-slots have evidence)</p>
+        <p class="big">${esc(data.coverage.percent)}%</p>
+        <p class="label">Coverage (${esc(data.coverage.withEvidence)} of ${esc(data.coverage.total)} tag-slots have evidence)</p>
       </div>
       <div class="insight-card">
-        <p class="big">${data.goingStale.length}</p>
+        <p class="big">${esc(data.goingStale.length)}</p>
         <p class="label">Going stale (no notes in 30+ days, or ever)</p>
       </div>
     </div>
@@ -253,7 +263,7 @@ async function loadStaleBanner() {
     return;
   }
   banner.style.display = "inline-flex";
-  banner.innerHTML = `⚠ ${data.goingStale.length}`;
+  banner.innerHTML = `⚠ ${esc(data.goingStale.length)}`;
   banner.title = `${data.goingStale.length} stale — click to view`;
   banner.onclick = () => document.querySelector('.tab-btn[data-tab="insights"]').click();
 }
@@ -300,7 +310,7 @@ async function selectDoc(pageName) {
   const content = document.getElementById("docs-content");
 
   if (!res.ok) {
-    content.innerHTML = `<div class="empty-state-wrap"><div class="empty-state">Couldn't load "${pageName}".</div></div>`;
+    content.innerHTML = `<div class="empty-state-wrap"><div class="empty-state">Couldn't load "${esc(pageName)}".</div></div>`;
     return;
   }
 

@@ -1,8 +1,16 @@
 import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { load as parseYaml, dump as dumpYaml } from "js-yaml";
-import { PersonAlreadyTrackedError, PersonNotTrackedError, InvalidRelationshipError, LadderNotFoundError } from "./errors.js";
+import {
+  PersonAlreadyTrackedError,
+  PersonNotTrackedError,
+  InvalidRelationshipError,
+  LadderNotFoundError,
+  InvalidPersonNameError,
+  UnsafePersonFolderError,
+} from "./errors.js";
 import { listLadders } from "./ladder.js";
+import { isDirectChildFolder } from "./safe-path.js";
 
 export const VALID_RELATIONSHIPS = ["report", "self", "mentee", "cross-team", "peer"] as const;
 export type Relationship = (typeof VALID_RELATIONSHIPS)[number];
@@ -21,6 +29,9 @@ export function slugify(name: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** Folder names inside the workspace that belong to Ladderline itself, never to a person. */
+const RESERVED_FOLDERS = ["ladders", "archived"];
+
 export function isTracked(workspacePath: string, name: string): boolean {
   return existsSync(join(workspacePath, slugify(name), "person.yaml"));
 }
@@ -30,6 +41,11 @@ export function trackPerson(
   name: string,
   options: { ladder: string; as: string }
 ): string {
+  const id = slugify(name);
+  if (id === "" || RESERVED_FOLDERS.includes(id)) {
+    throw new InvalidPersonNameError(name, id);
+  }
+
   if (isTracked(workspacePath, name)) {
     throw new PersonAlreadyTrackedError(name);
   }
@@ -73,19 +89,38 @@ export function listTrackedPeople(
     .map((entry) => ({ slug: entry.name, record: loadPersonBySlug(workspacePath, entry.name) }));
 }
 
+/**
+ * The person's active and archived folder paths, refusing anything that isn't
+ * a single folder directly inside the workspace (or directly inside archived/),
+ * or that is one of Ladderline's own folders. This is the last check before a
+ * rename or a recursive delete, so it doesn't rely on slugify() alone.
+ */
+function personFolders(workspacePath: string, name: string, action: "archive" | "purge") {
+  const slug = slugify(name);
+  const archivedRoot = join(workspacePath, "archived");
+  const activePath = join(workspacePath, slug);
+  const archivedPath = join(archivedRoot, slug);
+
+  if (!isDirectChildFolder(workspacePath, activePath) || RESERVED_FOLDERS.includes(slug)) {
+    throw new UnsafePersonFolderError(name, action, activePath);
+  }
+  if (!isDirectChildFolder(archivedRoot, archivedPath)) {
+    throw new UnsafePersonFolderError(name, action, archivedPath);
+  }
+  return { activePath, archivedRoot, archivedPath };
+}
+
 export function archivePerson(workspacePath: string, name: string): void {
+  const { activePath, archivedRoot, archivedPath } = personFolders(workspacePath, name, "archive");
   if (!isTracked(workspacePath, name)) {
     throw new PersonNotTrackedError(name);
   }
-  const slug = slugify(name);
-  mkdirSync(join(workspacePath, "archived"), { recursive: true });
-  renameSync(join(workspacePath, slug), join(workspacePath, "archived", slug));
+  mkdirSync(archivedRoot, { recursive: true });
+  renameSync(activePath, archivedPath);
 }
 
 export function purgePerson(workspacePath: string, name: string): void {
-  const slug = slugify(name);
-  const activePath = join(workspacePath, slug);
-  const archivedPath = join(workspacePath, "archived", slug);
+  const { activePath, archivedPath } = personFolders(workspacePath, name, "purge");
 
   if (existsSync(join(activePath, "person.yaml"))) {
     rmSync(activePath, { recursive: true, force: true });

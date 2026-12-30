@@ -50,7 +50,7 @@ ladderline dashboard
 ladderline case "John Doe" --cycle 2026-Q1
 ```
 
-That last command writes `./cases/2026-Q1/john-doe.docx` — a structured brief grouped by competency, every line traceable to a dated note you actually wrote, with any competency that has zero evidence shown honestly rather than glossed over.
+That last command writes `./cases/2026-Q1/john-doe.docx` — a structured brief grouped by competency, every line traceable to a dated note you actually wrote, with any competency that has zero evidence shown honestly rather than glossed over. It never overwrites an existing case: run it again and you get `john-doe-2.docx`.
 
 ## What it's for
 

@@ -1,6 +1,8 @@
 import { existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import AdmZip from "adm-zip";
+import { isInside } from "./safe-path.js";
+import { UnsafeImportEntryError } from "./errors.js";
 
 export interface ImportResult {
   createdFreshWorkspace: boolean;
@@ -10,6 +12,19 @@ export interface ImportResult {
 
 export function importZip(targetDir: string, zipPath: string, options: { force?: boolean }): ImportResult {
   const zip = new AdmZip(zipPath);
+
+  // Check every entry before writing anything: each one must land inside
+  // ladderline/. Entry names come straight from the zip, so "../x", "/x"
+  // or a file next to ladderline/ would otherwise be written as-is.
+  const workspaceDir = resolve(targetDir, "ladderline");
+  for (const entry of zip.getEntries()) {
+    const dest = resolve(targetDir, entry.entryName);
+    const isWorkspaceFolderItself = entry.isDirectory && dest === workspaceDir;
+    if (!isWorkspaceFolderItself && !isInside(workspaceDir, dest)) {
+      throw new UnsafeImportEntryError(entry.entryName);
+    }
+  }
+
   const workspaceAlreadyExists = existsSync(join(targetDir, "ladderline", "config.yaml"));
 
   if (!workspaceAlreadyExists) {
