@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from "node:fs";
 import { Command } from "commander";
 import { runInit } from "./commands/init.js";
 import { runLadderList, runLadderAdd, runLadderRemove } from "./commands/ladder.js";
@@ -16,12 +17,16 @@ import { findWorkspaceRoot } from "./core/workspace.js";
 import { buildStalenessNudgeText } from "./core/insights.js";
 import { printInfo } from "./commands/output.js";
 
+// package.json sits one level above both src/cli.ts and dist/cli.js, and npm
+// always ships it with an installed package, so this works in all three cases.
+const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
+
 const program = new Command();
 
 program
   .name("ladderline")
   .description("Track career-ladder evidence, locally, as it happens.")
-  .version("0.1.0");
+  .version(version);
 
 program.addHelpText("after", "\nFull docs: https://github.com/umbrova/ladderline/wiki");
 
