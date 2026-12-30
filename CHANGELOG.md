@@ -4,6 +4,13 @@ All notable changes to Ladderline are documented here. Format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+### Fixed
+- `dashboard` now listens on `127.0.0.1` only. Before, it listened on every network interface, so other devices on the network could open it. The startup message now prints `http://127.0.0.1:<port>`.
+
+## [0.1.0] - 2026-07-10
+
 ### Added
 - `init` — create a workspace, with `--demo` seeding a realistic demo person and one deliberate evidence gap
 - `ladder add` / `list` / `remove` — manage career ladder files, with a bundled default ladder
@@ -22,4 +29,6 @@ All notable changes to Ladderline are documented here. Format follows [Keep a Ch
 - Fully local — plain YAML/Markdown files, no server, no database, no telemetry
 - Gaps are shown honestly, never smoothed over
 
-[Unreleased]: https://github.com/umbrova/ladderline/compare/main...HEAD
+[Unreleased]: https://github.com/umbrova/ladderline/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/umbrova/ladderline/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/umbrova/ladderline/releases/tag/v0.1.0

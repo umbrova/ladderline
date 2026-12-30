@@ -71,7 +71,7 @@ Refuses to run if the person isn't tracked, or if `--tag` doesn't match the pers
 ---
 
 ### `ladderline dashboard`
-Starts the local web UI at `http://localhost` (no external network access). See the dashboard design doc for the Person / Team grid / Insights / Notes tabs.
+Starts the local web UI at `http://127.0.0.1` (no external network access). See the dashboard design doc for the Person / Team grid / Insights / Notes tabs.
 
 ```
 ladderline dashboard

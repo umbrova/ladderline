@@ -87,7 +87,7 @@ Every command supports `--help`. Full details, file formats, and conventions liv
 
 ## The dashboard
 
-`ladderline dashboard` starts a local web server (default `http://localhost:4200`, reachable only on your machine) with five views:
+`ladderline dashboard` starts a local web server (default `http://127.0.0.1:4200`, reachable only on your machine) with five views:
 
 - **Person** — one person at a time, each competency as a row, with note counts and how fresh the evidence is
 - **Team grid** — everyone at a glance, competencies as columns, for spotting gaps before calibration
