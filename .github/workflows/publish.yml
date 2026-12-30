@@ -16,9 +16,19 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "22.12.0"
+          node-version: "24"
           cache: "npm"
           registry-url: "https://registry.npmjs.org"
+
+      - name: Check npm version (trusted publishing needs npm 11.5.1 or later)
+        run: |
+          MIN_NPM_VERSION="11.5.1"
+          NPM_VERSION=$(npm --version)
+          echo "npm $NPM_VERSION"
+          if [ "$(printf '%s\n' "$MIN_NPM_VERSION" "$NPM_VERSION" | sort -V | head -n1)" != "$MIN_NPM_VERSION" ]; then
+            echo "::error::npm $NPM_VERSION is older than $MIN_NPM_VERSION, which trusted publishing needs"
+            exit 1
+          fi
 
       - run: npm ci
 
@@ -35,5 +45,3 @@ jobs:
       - run: npm test
 
       - run: npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
