@@ -1,10 +1,18 @@
 import { existsSync, mkdirSync, writeFileSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { load as parseYaml, dump as dumpYaml } from "js-yaml";
 import { isTracked, loadPerson, slugify, listTrackedPeople } from "./people.js";
 import { loadLadder, getValidTags } from "./ladder.js";
 import { findCycleForDate } from "./cycles.js";
-import { PersonNotTrackedError, MissingTagError, InvalidTagError, NoteNotFoundError, AmbiguousNoteError } from "./errors.js";
+import { assertValidDate } from "./dates.js";
+import {
+  PersonNotTrackedError,
+  MissingTagError,
+  InvalidTagError,
+  NoteNotFoundError,
+  AmbiguousNoteError,
+  InvalidNoteFilenameError,
+} from "./errors.js";
 
 export interface NoteFrontmatter {
   person: string;
@@ -35,6 +43,11 @@ export function addNote(
 
   if (!options.tag && !options.notag) {
     throw new MissingTagError();
+  }
+
+  // The date becomes part of the file name, so it must be a real YYYY-MM-DD date.
+  if (options.date !== undefined) {
+    assertValidDate(options.date, "--date");
   }
 
   if (options.tag) {
@@ -151,8 +164,16 @@ export function deleteNote(
   const personDir = join(workspacePath, slugify(personName));
 
   if (options.filename) {
-    const path = join(personDir, options.filename);
-    if (!existsSync(path)) throw new NoteNotFoundError(personName);
+    // Only a .md note file directly inside the person's folder: no folders, no "..".
+    const filename = options.filename;
+    if (filename !== basename(filename) || /[\\/]/.test(filename) || !filename.endsWith(".md")) {
+      throw new InvalidNoteFilenameError(filename, personName);
+    }
+    const noteFiles = readdirSync(personDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+      .map((entry) => entry.name);
+    if (!noteFiles.includes(filename)) throw new NoteNotFoundError(personName);
+    const path = join(personDir, filename);
     unlinkSync(path);
     return path;
   }

@@ -1,11 +1,12 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { findWorkspaceRoot } from "../core/workspace.js";
 import { buildCaseData, formatCaseAsMarkdown, buildPromptText, CaseData } from "../core/case.js";
 import { renderCaseAsDocx } from "../core/case-docx.js";
 import { slugify, listTrackedPeople } from "../core/people.js";
-import { listCycles } from "../core/cycles.js";
-import { CycleNotFoundError, EmptyCaseError } from "../core/errors.js";
+import { listCycles, assertSafeCycleName } from "../core/cycles.js";
+import { isDirectChildFolder } from "../core/safe-path.js";
+import { CycleNotFoundError, EmptyCaseError, InvalidCycleNameError } from "../core/errors.js";
 import { printSuccess, printWarning, printErrorAndSetExitCode } from "./output.js";
 
 interface CaseOptions {
@@ -16,22 +17,53 @@ interface CaseOptions {
   prompt?: boolean;
 }
 
-async function writeCaseFiles(data: CaseData, outDir: string, format: "docx" | "md", prompt?: boolean): Promise<string> {
+/**
+ * cases/<cycle>/, refusing a cycle name that isn't one safe folder name.
+ * Cycle names normally pass this already (cycle add checks them), but
+ * cycles.yaml can be edited by hand or come from an imported zip.
+ */
+function caseOutputDir(cycleName: string): string {
+  assertSafeCycleName(cycleName);
+  const casesRoot = join(process.cwd(), "cases");
+  const outDir = join(casesRoot, cycleName);
+  if (!isDirectChildFolder(casesRoot, outDir)) throw new InvalidCycleNameError(cycleName);
+  return outDir;
+}
+
+/**
+ * The first free name pair: <slug>.<format>, then <slug>-2.<format>, -3 …
+ * A case and its .prompt.txt always share the same number, and neither
+ * may already exist, so an existing (possibly hand-edited) file is never
+ * overwritten.
+ */
+function freeCasePaths(outDir: string, slug: string, format: "docx" | "md", prompt?: boolean) {
+  for (let n = 1; ; n++) {
+    const base = n === 1 ? slug : `${slug}-${n}`;
+    const casePath = join(outDir, `${base}.${format}`);
+    const promptPath = prompt ? join(outDir, `${base}.prompt.txt`) : undefined;
+    if (!existsSync(casePath) && !(promptPath && existsSync(promptPath))) {
+      return { casePath, promptPath };
+    }
+  }
+}
+
+async function writeCaseFiles(
+  data: CaseData,
+  outDir: string,
+  format: "docx" | "md",
+  prompt?: boolean
+): Promise<{ casePath: string; promptPath?: string }> {
   mkdirSync(outDir, { recursive: true });
-  const slug = slugify(data.personName);
-  const outPath = join(outDir, `${slug}.${format}`);
+  const paths = freeCasePaths(outDir, slugify(data.personName), format, prompt);
 
-  if (format === "docx") {
-    writeFileSync(outPath, await renderCaseAsDocx(data));
-  } else {
-    writeFileSync(outPath, formatCaseAsMarkdown(data));
+  // "wx" fails instead of overwriting, in case a file appeared in the meantime.
+  const content = format === "docx" ? await renderCaseAsDocx(data) : formatCaseAsMarkdown(data);
+  writeFileSync(paths.casePath, content, { flag: "wx" });
+  if (paths.promptPath) {
+    writeFileSync(paths.promptPath, buildPromptText(data), { flag: "wx" });
   }
 
-  if (prompt) {
-    writeFileSync(join(outDir, `${slug}.prompt.txt`), buildPromptText(data));
-  }
-
-  return outPath;
+  return paths;
 }
 
 export async function runCase(personName: string, options: CaseOptions): Promise<void> {
@@ -51,14 +83,15 @@ export async function runCase(personName: string, options: CaseOptions): Promise
         people = people.filter((p) => p.record.as === options.as);
       }
 
-      const outDir = join(process.cwd(), "cases", options.cycle);
+      const outDir = caseOutputDir(options.cycle);
       let generated = 0;
 
       for (const person of people) {
         try {
           const data = buildCaseData(workspace, person.record.name, options.cycle);
-          const outPath = await writeCaseFiles(data, outDir, format, options.prompt);
-          printSuccess(`${person.record.name}: ${outPath}`);
+          const { casePath, promptPath } = await writeCaseFiles(data, outDir, format, options.prompt);
+          printSuccess(`${person.record.name}: ${casePath}`);
+          if (promptPath) printSuccess(`${person.record.name} (prompt): ${promptPath}`);
           generated++;
         } catch (err) {
           if (err instanceof EmptyCaseError) {
@@ -73,9 +106,10 @@ export async function runCase(personName: string, options: CaseOptions): Promise
     }
 
     const data = buildCaseData(workspace, personName, options.cycle);
-    const outDir = join(process.cwd(), "cases", options.cycle);
-    const outPath = await writeCaseFiles(data, outDir, format, options.prompt);
-    printSuccess(`Case written: ${outPath}`);
+    const outDir = caseOutputDir(options.cycle);
+    const { casePath, promptPath } = await writeCaseFiles(data, outDir, format, options.prompt);
+    printSuccess(`Case written: ${casePath}`);
+    if (promptPath) printSuccess(`Prompt written: ${promptPath}`);
   } catch (err) {
     printErrorAndSetExitCode(err);
   }

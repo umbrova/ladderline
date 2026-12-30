@@ -1,9 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { load as parseYaml, dump as dumpYaml } from "js-yaml";
-import { CycleAlreadyExistsError, InvalidDateRangeError, CycleNotFoundError } from "./errors.js";
+import { CycleAlreadyExistsError, InvalidDateRangeError, CycleNotFoundError, InvalidCycleNameError } from "./errors.js";
 import { listTrackedPeople } from "./people.js";
 import { listNotes } from "./notes.js";
+import { assertValidDate } from "./dates.js";
 
 export interface CycleRecord {
   name: string;
@@ -26,7 +27,25 @@ export function listCycles(workspacePath: string): CycleRecord[] {
   return data.cycles ?? [];
 }
 
+/**
+ * A cycle name becomes a folder under cases/, so it must be one safe folder
+ * name on every OS: not empty, not only dots, no path separators, none of the
+ * characters Windows forbids, and no trailing dot or space (Windows drops them).
+ */
+export function isSafeCycleName(name: string): boolean {
+  if (name.trim() === "" || /^\.+$/.test(name)) return false;
+  if (/[\\/:*?"<>|\x00-\x1f]/.test(name)) return false;
+  return !/[. ]$/.test(name);
+}
+
+export function assertSafeCycleName(name: string): void {
+  if (!isSafeCycleName(name)) throw new InvalidCycleNameError(name);
+}
+
 export function addCycle(workspacePath: string, name: string, start: string, end: string): void {
+  assertSafeCycleName(name);
+  assertValidDate(start, "--start date");
+  assertValidDate(end, "--end date");
   if (start > end) {
     throw new InvalidDateRangeError(start, end);
   }

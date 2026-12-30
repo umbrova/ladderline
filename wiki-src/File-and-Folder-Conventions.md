@@ -24,10 +24,10 @@ ladderline/
 
 | What | Rule | Example |
 |---|---|---|
-| Person folder name | kebab-case slug of the display name | `"John Doe"` → `john-doe/` |
+| Person folder name | kebab-case slug of the display name, from its letters `a–z` and digits `0–9`; a name that gives an empty slug, `ladders` or `archived` can't be tracked | `"John Doe"` → `john-doe/` |
 | Note filename | `<date>-<tag>.md`; if a second note shares the same date+tag, append `-2`, `-3`, etc. | `2026-02-10-technical-direction.md`, `2026-02-10-technical-direction-2.md` |
 | Tag IDs | kebab-case (see [[Naming-Conventions]]) | `technical-direction`, not `technical_direction` |
-| Cycle names | `<year>-Q<n>` recommended, but any string is accepted | `2026-Q1` |
+| Cycle names | `<year>-Q<n>` recommended; any single safe folder name is accepted (no `/ \ : * ? " < > \|`, not only dots, no trailing dot or space), since it becomes a folder under `cases/` | `2026-Q1` |
 
 The **filename is a convenience for browsing on disk** — the frontmatter inside each file is the actual source of truth. Renaming a note file doesn't change what it means to Ladderline; editing its frontmatter does.
 

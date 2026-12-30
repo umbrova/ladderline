@@ -48,6 +48,8 @@ ladderline track "John Doe" --ladder senior-to-staff-eng.yaml --as report
 
 Tracking yourself for your own promotion case works the same way: `ladderline track "Me" --as self`.
 
+The person's folder name (their ID) is made from the letters `a–z` and digits `0–9` in their name. A name that gives an empty ID (for example one written only in a non-Latin script, like `"प्रिया"`) or the ID `ladders` or `archived` is refused — include a Latin-letter spelling, e.g. `"प्रिया (Priya)"` → `priya/`.
+
 ---
 
 ### `ladderline note --person "<name>"`
@@ -64,9 +66,9 @@ ladderline note --person "John Doe" --tag technical-direction \
 | `--person` | a tracked person's name | yes |
 | `--tag` | a valid tag on that person's ladder | yes, unless `--notag` |
 | `--notag` | flag, no value | required explicitly if no valid `--tag` is given |
-| `--date` | `YYYY-MM-DD`, defaults to today | no |
+| `--date` | a real date as `YYYY-MM-DD`, defaults to today | no |
 
-Refuses to run if the person isn't tracked, or if `--tag` doesn't match the person's assigned ladder (see [[Error-Handling]]).
+Refuses to run if the person isn't tracked, if `--tag` doesn't match the person's assigned ladder, or if `--date` isn't a real `YYYY-MM-DD` date (so `2026-02-30` is refused) (see [[Error-Handling]]).
 
 ---
 
@@ -94,6 +96,8 @@ ladderline case "John Doe" --cycle 2026-Q1 --format docx
 
 Refuses to run if there are zero notes for that person in the given cycle.
 
+**Never overwrites.** If `cases/2026-Q1/john-doe.docx` already exists (say you've edited it), the new case is saved as `john-doe-2.docx`, then `john-doe-3.docx`, and so on. A `.prompt.txt` always gets the same number as its case. Every path written is printed.
+
 **`--prompt`** generates a sibling `.prompt.txt` file alongside the case (e.g. `john-doe.prompt.txt`) — a ready-made prompt the user can paste into any LLM (Claude, ChatGPT, a local model) to turn the extractive case into polished narrative prose. Ladderline never calls an LLM itself; this keeps the core tool fully deterministic and puts the "invention" step explicitly in the user's hands, outside the tool. The prompt embeds its own guardrails (never invent or embellish beyond what's given, state gaps plainly rather than fabricating strengths, keep dates for traceability).
 
 ```
@@ -106,7 +110,7 @@ ladderline case --all --cycle 2026-Q1
 ladderline case --all --cycle 2026-Q1 --as report
 ladderline case --all --cycle 2026-Q1 --prompt
 ```
-Generates one file per tracked person into `./cases/<cycle>/`, e.g. `./cases/2026-Q1/john-doe.docx`. `--as` filters to a relationship (e.g. only direct reports). `--prompt` generates one `.prompt.txt` per person alongside each case. Anyone with zero notes that cycle is skipped with a warning; the rest still generate.
+Generates one file per tracked person into `./cases/<cycle>/`, e.g. `./cases/2026-Q1/john-doe.docx`. `--as` filters to a relationship (e.g. only direct reports). `--prompt` generates one `.prompt.txt` per person alongside each case. Anyone with zero notes that cycle is skipped with a warning; the rest still generate. Existing files are never overwritten — see above.
 
 ---
 
@@ -125,6 +129,8 @@ Defines a named review period.
 ```
 ladderline cycle add 2026-Q2 --start 2026-04-01 --end 2026-06-30
 ```
+
+`--start` and `--end` must be real `YYYY-MM-DD` dates. The name becomes a folder under `cases/`, so it must be a single safe folder name: letters, digits, spaces, dots, dashes and underscores are fine; `/ \ : * ? " < > |`, a name made only of dots, and a trailing dot or space are refused.
 
 ---
 
@@ -148,6 +154,7 @@ ladderline import backup-2026-06-01.zip
 ```
 
 - If no workspace exists in the current directory, import creates one (effectively `init` + `import` combined). If one exists, it merges into it.
+- Every file in the zip must sit inside its `ladderline/` folder. If any entry would land anywhere else (for example `../x`, an absolute path, or a file next to `ladderline/`), the whole import is refused and nothing is written.
 - Any `ladders/` files in the zip not already present locally are brought in automatically — a note pointing at a missing ladder would otherwise be orphaned. A note whose ladder truly can't be resolved lands as a **notag** entry with a warning, rather than failing silently.
 - Conflicts are resolved **file-by-file**, not person-by-person — only genuinely overlapping filenames prompt a decision:
   ```
@@ -165,6 +172,8 @@ Removes a single note file. Always asks for confirmation — no `--force` shortc
 ladderline note delete --person "John Doe" --date 2026-02-10 --tag technical-direction
 ⚠ This will permanently delete this note. Are you sure? (y/N)
 ```
+
+`--filename` picks one exact note when several match. It takes only the file name of a `.md` note directly inside that person's folder, like `2026-02-10-technical-direction.md` — anything with a folder, `..`, or another file type is refused.
 
 ---
 
