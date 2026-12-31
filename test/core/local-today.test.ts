@@ -6,7 +6,7 @@ import { buildInsights } from "../../src/core/insights.js";
 import { seedDemoData } from "../../src/core/demo.js";
 import { listCycles } from "../../src/core/cycles.js";
 import { localToday } from "../../src/core/dates.js";
-import { freshWorkspace, LADDER, type TempWorkspace } from "../helpers/workspaces.js";
+import { freshWorkspace, NEW_LADDER, type TempWorkspace } from "../helpers/workspaces.js";
 
 // 11:00 UTC on 1 March 2026 is already 2 March in Kiritimati (UTC+14) and
 // still 28 February at UTC-12. The UTC date is 1 March in both.
@@ -43,7 +43,7 @@ describe.each(CASES)("10. today is the computer's local date (TZ=%s)", (tz, loca
 
   it("a note without --date is dated today, local time", () => {
     ws = freshWorkspace();
-    trackPerson(ws.workspace, "Sarah Chen", { ladder: LADDER, as: "report" });
+    trackPerson(ws.workspace, "Sarah Chen", { ladder: NEW_LADDER, as: "report" });
     const { path } = addNote(ws.workspace, "Sarah Chen", { tag: "reliability", text: "x" });
     expect(path).toMatch(new RegExp(`${localDate}-reliability\\.md$`));
     expect(readFileSync(path, "utf8")).toContain(`date: '${localDate}'`);
@@ -51,7 +51,7 @@ describe.each(CASES)("10. today is the computer's local date (TZ=%s)", (tz, loca
 
   it("a note logged today is 0 days old in the insights, not -1 or 1", () => {
     ws = freshWorkspace();
-    trackPerson(ws.workspace, "Sarah Chen", { ladder: LADDER, as: "report" });
+    trackPerson(ws.workspace, "Sarah Chen", { ladder: NEW_LADDER, as: "report" });
     addNote(ws.workspace, "Sarah Chen", { tag: "reliability", date: localDate, text: "x" });
     // 30 days before local today must count as stale, 29 days must not.
     const day = (offset: number) => {

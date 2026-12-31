@@ -16,8 +16,8 @@ describe("export", () => {
     testDir = mkdtempSync(join(tmpdir(), "ladderline-test-"));
     workspace = createWorkspace(testDir);
     addCycle(workspace, "2026-Q1", "2026-01-01", "2026-03-31");
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
-    trackPerson(workspace, "Raj Patel", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Raj Patel", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "technical-direction", date: "2026-02-10", text: "note A" });
     addNote(workspace, "Raj Patel", { tag: "mentorship", date: "2026-02-15", text: "note B" });
   });
@@ -35,7 +35,7 @@ describe("export", () => {
     const names = entryNames(zip);
     expect(names).toContain("ladderline/config.yaml");
     expect(names).toContain("ladderline/cycles.yaml");
-    expect(names).toContain("ladderline/ladders/generic-ic-ladder.yaml");
+    expect(names).toContain("ladderline/ladders/engineering-ladder.yaml");
     expect(names).toContain("ladderline/sarah-chen/person.yaml");
     expect(names).toContain("ladderline/raj-patel/person.yaml");
   });

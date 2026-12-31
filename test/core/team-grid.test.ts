@@ -27,8 +27,8 @@ describe("buildTeamGrid", () => {
   });
 
   it("builds one row per tracked person, with the right per-tag counts", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
-    trackPerson(workspace, "Raj Patel", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Raj Patel", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "technical-direction", date: "2026-02-10", text: "..." });
     addNote(workspace, "Raj Patel", { tag: "mentorship", date: "2026-02-15", text: "..." });
 
@@ -44,7 +44,7 @@ describe("buildTeamGrid", () => {
   it("shows null (not applicable) for a tag that doesn't exist on a person's own ladder", () => {
     writeFileSync(join(workspace, "ladders", "other-ladder.yaml"), `ladder: "Other"\ncompetencies:\n  - id: unique-to-other\n    name: "Unique To Other"\n    current_level: "a"\n    next_level: "b"\n`);
 
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     trackPerson(workspace, "Devesh Kumar", { ladder: "other-ladder.yaml", as: "cross-team" });
 
     const grid = buildTeamGrid(workspace);

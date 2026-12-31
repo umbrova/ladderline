@@ -1,5 +1,5 @@
 import { Document, Packer, Paragraph, HeadingLevel, TextRun } from "docx";
-import type { CaseData } from "./case.js";
+import { caseLastLine, type CaseData } from "./case.js";
 
 export async function renderCaseAsDocx(data: CaseData): Promise<Buffer> {
   const children: Paragraph[] = [];
@@ -44,7 +44,7 @@ export async function renderCaseAsDocx(data: CaseData): Promise<Buffer> {
     new Paragraph({
       children: [
         new TextRun({
-          text: `Generated from ${data.totalNotes} note${data.totalNotes === 1 ? "" : "s"} logged ${data.cycleStart} to ${data.cycleEnd}.`,
+          text: caseLastLine(data),
           italics: true,
           size: 18,
         }),

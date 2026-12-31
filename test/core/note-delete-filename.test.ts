@@ -14,8 +14,8 @@ describe("deleteNote --filename only accepts a note directly inside the person's
   beforeEach(() => {
     testDir = mkdtempSync(join(tmpdir(), "ladderline-test-"));
     workspace = createWorkspace(testDir);
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
-    trackPerson(workspace, "John Doe", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
+    trackPerson(workspace, "John Doe", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "reliability", date: "2026-02-10", text: "keep me" });
     addNote(workspace, "John Doe", { tag: "reliability", date: "2026-02-10", text: "keep me too" });
     // Files outside Sarah's folder that the unfixed code could reach.

@@ -60,8 +60,27 @@ export function addCycle(workspacePath: string, name: string, start: string, end
 
 export function findCycleForDate(workspacePath: string, date: string): string | undefined {
   const cycles = listCycles(workspacePath);
-  const match = cycles.find((c) => date >= c.start && date <= c.end);
+  const match = cycles.find((c) => isDateInCycle(date, c));
   return match?.name;
+}
+
+/**
+ * Whether a note belongs to a cycle: its date is within it, whatever cycle the
+ * note was saved with, so a cycle added later or overlapping another works
+ * too. A note that names the cycle but is dated outside it still belongs.
+ */
+export function noteBelongsToCycle(note: { date: string; cycle?: string }, cycle: CycleRecord): boolean {
+  return isDateInCycle(note.date, cycle) || note.cycle === cycle.name;
+}
+
+export function isDateInCycle(date: string, cycle: CycleRecord): boolean {
+  return date >= cycle.start && date <= cycle.end;
+}
+
+/** noteBelongsToCycle() for a cycle's name. A cycle that was removed only matches notes that still name it. */
+export function cycleMatcher(workspacePath: string, name: string): (note: { date: string; cycle?: string }) => boolean {
+  const cycle = listCycles(workspacePath).find((c) => c.name === name);
+  return (note) => (cycle ? noteBelongsToCycle(note, cycle) : note.cycle === name);
 }
 
 export function removeCycle(workspacePath: string, name: string): { warning?: string } {

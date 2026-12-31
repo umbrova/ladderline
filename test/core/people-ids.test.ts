@@ -11,7 +11,7 @@ import {
 } from "../../src/core/people.js";
 import { addNote, listNotes } from "../../src/core/notes.js";
 import { LadderlineError } from "../../src/core/errors.js";
-import { copyFixture, freshWorkspace, LADDER, type TempWorkspace } from "../helpers/workspaces.js";
+import { copyFixture, freshWorkspace, LADDER, NEW_LADDER, type TempWorkspace } from "../helpers/workspaces.js";
 
 const graphemes = (s: string) => [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s)].map((g) => g.segment);
 
@@ -41,7 +41,7 @@ describe("1. a person's ID is their folder name on disk", () => {
   it("finds a person whose folder name doesn't match their name", () => {
     ws = freshWorkspace();
     mkdirSync(join(ws.workspace, "my-own-folder"));
-    writeFileSync(join(ws.workspace, "my-own-folder", "person.yaml"), `name: Sarah Chen\nladder: ${LADDER}\nas: report\n`);
+    writeFileSync(join(ws.workspace, "my-own-folder", "person.yaml"), `name: Sarah Chen\nladder: ${NEW_LADDER}\nas: report\n`);
     expect(listTrackedPeople(ws.workspace).map((p) => p.id)).toEqual(["my-own-folder"]);
     const { path } = addNote(ws.workspace, "Sarah Chen", { tag: "reliability", date: "2026-02-10", text: "x" });
     expect(path).toBe(join(ws.workspace, "my-own-folder", "2026-02-10-reliability.md"));
@@ -73,8 +73,8 @@ describe("2. new IDs keep letters, marks and digits from any script", () => {
 
   it("tracks Hindi and Tamil names into folders named after them", () => {
     ws = freshWorkspace();
-    expect(trackPerson(ws.workspace, "प्रिया", { ladder: LADDER, as: "report" })).toBe("प्रिया");
-    expect(trackPerson(ws.workspace, "அருண்", { ladder: LADDER, as: "peer" })).toBe("அருண்");
+    expect(trackPerson(ws.workspace, "प्रिया", { ladder: NEW_LADDER, as: "report" })).toBe("प्रिया");
+    expect(trackPerson(ws.workspace, "அருண்", { ladder: NEW_LADDER, as: "peer" })).toBe("அருண்");
     expect(existsSync(join(ws.workspace, "प्रिया", "person.yaml"))).toBe(true);
     expect(existsSync(join(ws.workspace, "அருண்", "person.yaml"))).toBe(true);
     expect(existsSync(join(ws.workspace, "person.yaml"))).toBe(false);
@@ -84,7 +84,7 @@ describe("2. new IDs keep letters, marks and digits from any script", () => {
     "refuses the name %j, whose ID is empty or reserved",
     (name) => {
       ws = freshWorkspace();
-      expect(() => trackPerson(ws.workspace, name, { ladder: LADDER, as: "report" })).toThrow(LadderlineError);
+      expect(() => trackPerson(ws.workspace, name, { ladder: NEW_LADDER, as: "report" })).toThrow(LadderlineError);
       expect(readdirSync(ws.workspace).sort()).toEqual(["config.yaml", "cycles.yaml", "ladders"]);
     }
   );
@@ -128,9 +128,9 @@ describe("3. two people can share a name", () => {
 
   it("adds -2 when a different name gives the same ID", () => {
     ws = freshWorkspace();
-    expect(trackPerson(ws.workspace, "Dr. Smith", { ladder: LADDER, as: "report" })).toBe("dr-smith");
-    expect(trackPerson(ws.workspace, "Dr Smith", { ladder: LADDER, as: "report" })).toBe("dr-smith-2");
-    expect(trackPerson(ws.workspace, "dr-smith!", { ladder: LADDER, as: "report" })).toBe("dr-smith-3");
+    expect(trackPerson(ws.workspace, "Dr. Smith", { ladder: NEW_LADDER, as: "report" })).toBe("dr-smith");
+    expect(trackPerson(ws.workspace, "Dr Smith", { ladder: NEW_LADDER, as: "report" })).toBe("dr-smith-2");
+    expect(trackPerson(ws.workspace, "dr-smith!", { ladder: NEW_LADDER, as: "report" })).toBe("dr-smith-3");
   });
 
   it("gives a 0.1.x-style name a new ID next to an existing old folder", () => {
@@ -151,9 +151,9 @@ describe("change 4: new IDs never reuse an archived person's ID", () => {
 
   it("also skips an ID that is only taken in archived/ after archiving", () => {
     ws = freshWorkspace();
-    trackPerson(ws.workspace, "Sam Lee", { ladder: LADDER, as: "report" });
+    trackPerson(ws.workspace, "Sam Lee", { ladder: NEW_LADDER, as: "report" });
     archivePerson(ws.workspace, "Sam Lee");
-    expect(trackPerson(ws.workspace, "Sam Lee", { ladder: LADDER, as: "report" })).toBe("sam-lee-2");
+    expect(trackPerson(ws.workspace, "Sam Lee", { ladder: NEW_LADDER, as: "report" })).toBe("sam-lee-2");
   });
 
   it("refuses --id that an archived person already has", () => {
@@ -166,24 +166,24 @@ describe("change 5: IDs are compared in NFC and ignoring case", () => {
   it("treats a folder that differs only in case as taken", () => {
     ws = freshWorkspace();
     mkdirSync(join(ws.workspace, "Sam-Lee"));
-    writeFileSync(join(ws.workspace, "Sam-Lee", "person.yaml"), `name: Samuel Lee\nladder: ${LADDER}\nas: report\n`);
-    expect(trackPerson(ws.workspace, "Sam Lee", { ladder: LADDER, as: "report" })).toBe("sam-lee-2");
-    expect(() => trackPerson(ws.workspace, "Sam", { ladder: LADDER, as: "report", id: "sam-lee" })).toThrow(/already/);
+    writeFileSync(join(ws.workspace, "Sam-Lee", "person.yaml"), `name: Samuel Lee\nladder: ${NEW_LADDER}\nas: report\n`);
+    expect(trackPerson(ws.workspace, "Sam Lee", { ladder: NEW_LADDER, as: "report" })).toBe("sam-lee-2");
+    expect(() => trackPerson(ws.workspace, "Sam", { ladder: NEW_LADDER, as: "report", id: "sam-lee" })).toThrow(/already/);
   });
 
   it("treats a decomposed (NFD) folder name as the same ID as its NFC form", () => {
     ws = freshWorkspace();
     const nfd = "josé";
     mkdirSync(join(ws.workspace, nfd));
-    writeFileSync(join(ws.workspace, nfd, "person.yaml"), `name: José Old\nladder: ${LADDER}\nas: report\n`);
-    expect(trackPerson(ws.workspace, "José", { ladder: LADDER, as: "report" })).toBe("josé-2");
+    writeFileSync(join(ws.workspace, nfd, "person.yaml"), `name: José Old\nladder: ${NEW_LADDER}\nas: report\n`);
+    expect(trackPerson(ws.workspace, "José", { ladder: NEW_LADDER, as: "report" })).toBe("josé-2");
   });
 
   it("keeps the -2 suffix within the length limit", () => {
     ws = freshWorkspace();
     const name = "b".repeat(80);
-    expect(trackPerson(ws.workspace, name, { ladder: LADDER, as: "report" })).toBe("b".repeat(60));
-    const second = trackPerson(ws.workspace, `${name}!`, { ladder: LADDER, as: "report" });
+    expect(trackPerson(ws.workspace, name, { ladder: NEW_LADDER, as: "report" })).toBe("b".repeat(60));
+    const second = trackPerson(ws.workspace, `${name}!`, { ladder: NEW_LADDER, as: "report" });
     expect(second).toBe(`${"b".repeat(58)}-2`);
   });
 });

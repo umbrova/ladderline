@@ -1,14 +1,16 @@
-import { existsSync, readdirSync, copyFileSync, unlinkSync } from "node:fs";
-import { join, basename } from "node:path";
+import { existsSync, readdirSync, copyFileSync, statSync, unlinkSync } from "node:fs";
+import { join, basename, resolve } from "node:path";
 import { load as parseYaml } from "js-yaml";
 import {
   InvalidLadderFileError,
   LadderAlreadyExistsError,
   LadderNotFoundError,
   LadderInUseError,
+  LadderLocationError,
 } from "./errors.js";
 import { listTrackedPeople } from "./people.js";
 import { readTextFile } from "./text.js";
+import { isDirectChildFolder } from "./safe-path.js";
 
 export interface Competency {
   id: string;
@@ -25,7 +27,24 @@ export interface Ladder {
 export function listLadders(workspacePath: string): string[] {
   const laddersDir = join(workspacePath, "ladders");
   if (!existsSync(laddersDir)) return [];
-  return readdirSync(laddersDir).filter((f) => f.endsWith(".yaml"));
+  return readdirSync(laddersDir)
+    .filter((f) => f.endsWith(".yaml") && statSync(join(laddersDir, f), { throwIfNoEntry: false })?.isFile())
+    .sort();
+}
+
+/**
+ * The path of a registered ladder. person.yaml can be edited by hand, so the
+ * name in it must lead to a file directly inside ladders/: not a path to
+ * somewhere else, not a subfolder, not a folder.
+ */
+export function ladderFilePath(workspacePath: string, filename: string): string {
+  const laddersDir = join(workspacePath, "ladders");
+  const path = resolve(laddersDir, filename);
+  if (!isDirectChildFolder(laddersDir, path)) throw new LadderLocationError(filename, ladderHint(workspacePath));
+  const stats = statSync(path, { throwIfNoEntry: false });
+  if (!stats) throw new LadderNotFoundError(filename, listLadders(workspacePath));
+  if (!stats.isFile()) throw new LadderLocationError(filename, ladderHint(workspacePath));
+  return path;
 }
 
 function validateLadderShape(data: unknown, sourcePath: string): asserts data is Ladder {
@@ -82,14 +101,39 @@ export function addLadder(workspacePath: string, sourceFilePath: string): string
 }
 
 export function loadLadder(workspacePath: string, filename: string): Ladder {
-  const path = join(workspacePath, "ladders", filename);
-  if (!existsSync(path)) {
-    throw new LadderNotFoundError(filename, listLadders(workspacePath));
-  }
+  const path = ladderFilePath(workspacePath, filename);
   const raw = readTextFile(path);
   const parsed = safeParseYaml(raw, path);
   validateLadderShape(parsed, path);
   return parsed;
+}
+
+/** What a hint shows where a ladder goes. */
+export interface LadderHint {
+  /** The workspace's only ladder, or "<file>" when there are several, or none. */
+  file: string;
+  /** The same, ready to type in a command (quoted if it needs to be). */
+  arg: string;
+  /** Where to find or add a ladder, when `file` is "<file>". */
+  tip?: string;
+}
+
+/** A ladder for hints that really exists in this workspace. Files that aren't usable ladders don't count. */
+export function ladderHint(workspacePath: string): LadderHint {
+  const usable = listLadders(workspacePath).filter((file) => {
+    try {
+      loadLadder(workspacePath, file);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  if (usable.length === 1) {
+    const [file] = usable;
+    return { file, arg: /^[\p{L}\p{M}\p{N}._-]+$/u.test(file) ? file : `"${file}"` };
+  }
+  const tip = usable.length === 0 ? "Add a ladder first: ladderline ladder add <file>" : "See your ladders: ladderline ladder list";
+  return { file: "<file>", arg: "<file>", tip };
 }
 
 export function getValidTags(ladder: Ladder): string[] {

@@ -2,7 +2,7 @@
 
 ## Kebab-case, everywhere an identifier is typed
 
-Tag IDs, `--as` values, person-folder slugs, command names, and flag names all use kebab-case (`technical-direction`, `cross-team`, `john-doe`) — never snake_case or camelCase.
+Tag IDs, `--as` values, person-folder slugs, command names, and flag names all use kebab-case (`working-with-others`, `cross-team`, `john-doe`) — never snake_case or camelCase.
 
 This was a deliberate fix: tags originally used snake_case (`technical_direction`) while `--as` values were already kebab-case (`cross-team`), which meant the same CLI used two different conventions depending on which identifier you were typing. Kebab-case won because:
 
@@ -12,7 +12,7 @@ This was a deliberate fix: tags originally used snake_case (`technical_direction
 
 ## Human-readable names live separately from IDs
 
-The kebab-case ID (`technical-direction`) is only ever typed or stored. Anywhere a person actually *reads* a tag — the dashboard, a generated case, the tag dropdown in the note form — it shows the ladder's `name` field ("Technical Direction") instead. Casing conventions are about typing comfort and internal consistency, not about how output looks to someone reviewing a case.
+The kebab-case ID (`working-with-others`) is only ever typed or stored. Anywhere a person actually *reads* a tag — the dashboard, a generated case, the tag dropdown in the note form — it shows the ladder's `name` field ("Working with others") instead. Casing conventions are about typing comfort and internal consistency, not about how output looks to someone reviewing a case.
 
 ## Command and package naming
 

@@ -23,8 +23,8 @@ describe("listTrackedPeople", () => {
   });
 
   it("lists every tracked person, excluding the ladders folder", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
-    trackPerson(workspace, "Devesh Kumar", { ladder: "generic-ic-ladder.yaml", as: "cross-team" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Devesh Kumar", { ladder: "engineering-ladder.yaml", as: "cross-team" });
 
     const people = listTrackedPeople(workspace);
     expect(people).toHaveLength(2);
@@ -33,8 +33,8 @@ describe("listTrackedPeople", () => {
   });
 
   it("can be filtered by relationship, same as --as does", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
-    trackPerson(workspace, "Devesh Kumar", { ladder: "generic-ic-ladder.yaml", as: "cross-team" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Devesh Kumar", { ladder: "engineering-ladder.yaml", as: "cross-team" });
 
     const reports = listTrackedPeople(workspace).filter((p) => p.record.as === "report");
     expect(reports).toHaveLength(1);

@@ -8,7 +8,7 @@ import { buildCaseData } from "../../src/core/case.js";
 import { buildPersonOverview } from "../../src/core/overview.js";
 import { buildTeamGrid } from "../../src/core/team-grid.js";
 import { buildInsights } from "../../src/core/insights.js";
-import { copyFixture, freshWorkspace, LADDER, type TempWorkspace } from "../helpers/workspaces.js";
+import { copyFixture, freshWorkspace, NEW_LADDER, type TempWorkspace } from "../helpers/workspaces.js";
 
 let ws: TempWorkspace;
 afterEach(() => ws?.cleanup());
@@ -18,7 +18,7 @@ const crlf = (s: string) => s.replace(/\n/g, "\r\n");
 
 function withSarah() {
   ws = freshWorkspace();
-  trackPerson(ws.workspace, "Sarah Chen", { ladder: LADDER, as: "report" });
+  trackPerson(ws.workspace, "Sarah Chen", { ladder: NEW_LADDER, as: "report" });
   writeFileSync(join(ws.workspace, "cycles.yaml"), "cycles:\n  - name: 2026-Q1\n    start: '2026-01-01'\n    end: '2026-03-31'\n");
   addNote(ws.workspace, "Sarah Chen", { tag: "reliability", date: "2026-02-10", text: "A good note." });
   return join(ws.workspace, "sarah-chen");
@@ -44,9 +44,9 @@ describe("8. notes with Windows line endings or a BOM", () => {
   it("reads person.yaml and cycles.yaml with a BOM and CRLF", () => {
     ws = freshWorkspace();
     mkdirSync(join(ws.workspace, "sarah-chen"));
-    writeFileSync(join(ws.workspace, "sarah-chen", "person.yaml"), BOM + crlf(`name: Sarah Chen\nladder: ${LADDER}\nas: report\n`));
+    writeFileSync(join(ws.workspace, "sarah-chen", "person.yaml"), BOM + crlf(`name: Sarah Chen\nladder: ${NEW_LADDER}\nas: report\n`));
     writeFileSync(join(ws.workspace, "cycles.yaml"), BOM + crlf("cycles:\n  - name: 2026-Q1\n    start: '2026-01-01'\n    end: '2026-03-31'\n"));
-    expect(listTrackedPeople(ws.workspace).map((p) => p.record)).toEqual([{ name: "Sarah Chen", ladder: LADDER, as: "report" }]);
+    expect(listTrackedPeople(ws.workspace).map((p) => p.record)).toEqual([{ name: "Sarah Chen", ladder: NEW_LADDER, as: "report" }]);
     expect(listCycles(ws.workspace)).toEqual([{ name: "2026-Q1", start: "2026-01-01", end: "2026-03-31" }]);
     expect(findCycleForDate(ws.workspace, "2026-02-01")).toBe("2026-Q1");
   });
@@ -110,7 +110,7 @@ describe("9. a bad note shows a warning with its file name and never breaks the 
 
   it("one bad file in one person never hides another person's notes", () => {
     withBadNotes();
-    trackPerson(ws.workspace, "Raj Patel", { ladder: LADDER, as: "report" });
+    trackPerson(ws.workspace, "Raj Patel", { ladder: NEW_LADDER, as: "report" });
     addNote(ws.workspace, "Raj Patel", { tag: "mentorship", date: "2026-02-11", text: "Raj's note." });
     expect(listAllNotes(ws.workspace, {}).map((n) => n.personName).sort()).toEqual(["Raj Patel", "Sarah Chen"]);
   });
@@ -122,7 +122,7 @@ describe("change 7: a broken person.yaml or ladder affects only that person", ()
     mkdirSync(join(ws.workspace, "broken-person"));
     writeFileSync(join(ws.workspace, "broken-person", "person.yaml"), "name: [unclosed\n");
     mkdirSync(join(ws.workspace, "no-name"));
-    writeFileSync(join(ws.workspace, "no-name", "person.yaml"), `ladder: ${LADDER}\nas: report\n`);
+    writeFileSync(join(ws.workspace, "no-name", "person.yaml"), `ladder: ${NEW_LADDER}\nas: report\n`);
 
     const { people, warnings } = listPeople(ws.workspace);
     expect(people.map((p) => p.id)).toEqual(["sarah-chen"]);
@@ -137,7 +137,7 @@ describe("change 7: a broken person.yaml or ladder affects only that person", ()
     ["invalid", "ladder: Odd\ncompetencies: []\n"],
   ])("warns about a %s ladder for that person only", (_label, ladderContent) => {
     withSarah();
-    trackPerson(ws.workspace, "Raj Patel", { ladder: LADDER, as: "report" });
+    trackPerson(ws.workspace, "Raj Patel", { ladder: NEW_LADDER, as: "report" });
     writeFileSync(join(ws.workspace, "ladders", "odd.yaml"), "ladder: Odd\ncompetencies:\n  - id: x\n    name: X\n");
     trackPerson(ws.workspace, "Odd One", { ladder: "odd.yaml", as: "report" });
     if (ladderContent === null) rmSync(join(ws.workspace, "ladders", "odd.yaml"));

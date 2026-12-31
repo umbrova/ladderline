@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { trackPerson, archivePerson, purgePerson, planPurge, listTrackedPeople } from "../../src/core/people.js";
 import { addNote } from "../../src/core/notes.js";
 import { AmbiguousPersonError } from "../../src/core/errors.js";
-import { copyFixture, freshWorkspace, LADDER, type TempWorkspace } from "../helpers/workspaces.js";
+import { copyFixture, freshWorkspace, LADDER, NEW_LADDER, type TempWorkspace } from "../helpers/workspaces.js";
 
 const prompts = vi.hoisted(() => ({ answers: [] as string[], questions: [] as string[] }));
 vi.mock("../../src/commands/prompt.js", () => ({
@@ -71,13 +71,13 @@ describe("5. purge shows what it will delete, and archiving never overwrites", (
 
   it("archives into <id>-2 when that ID is already archived, keeping both", () => {
     ws = freshWorkspace();
-    trackPerson(ws.workspace, "Sam Lee", { ladder: LADDER, as: "report" });
+    trackPerson(ws.workspace, "Sam Lee", { ladder: NEW_LADDER, as: "report" });
     addNote(ws.workspace, "Sam Lee", { tag: "reliability", date: "2026-02-10", text: "first Sam" });
     expect(archivePerson(ws.workspace, "Sam Lee")).toBe("sam-lee");
 
     // A new Sam Lee gets sam-lee-2 (archived IDs are never reused), so make a
     // same-ID clash by hand: an active sam-lee folder while archived/sam-lee exists.
-    trackPerson(ws.workspace, "Sam Lee", { ladder: LADDER, as: "report", id: "sam-lee-active" });
+    trackPerson(ws.workspace, "Sam Lee", { ladder: NEW_LADDER, as: "report", id: "sam-lee-active" });
     const renamed = join(ws.workspace, "sam-lee");
     renameSync(join(ws.workspace, "sam-lee-active"), renamed);
     addNote(ws.workspace, "id:sam-lee", { tag: "mentorship", date: "2026-02-11", text: "second Sam" });

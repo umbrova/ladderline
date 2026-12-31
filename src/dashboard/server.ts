@@ -7,6 +7,7 @@ import { buildTeamGrid } from "../core/team-grid.js";
 import { listAllNotes } from "../core/notes.js";
 import { LadderlineError, PersonNotTrackedError } from "../core/errors.js";
 import { buildInsights } from "../core/insights.js";
+import { ladderHint } from "../core/ladder.js";
 import { listWorkspaceWarnings } from "../core/warnings.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,7 @@ export function createDashboardServer(workspacePath: string) {
     const ladderProblems = new Map(
       listPeople(workspacePath, { checkLadders: true }).warnings.filter((w) => w.personId).map((w) => [w.personId!, w.message])
     );
+    const { arg, tip } = ladderHint(workspacePath);
     res.json({
       people: people.map((p) => ({
         id: p.id,
@@ -44,6 +46,8 @@ export function createDashboardServer(workspacePath: string) {
         ...(ladderProblems.has(p.id) ? { problem: ladderProblems.get(p.id) } : {}),
       })),
       warnings: listWorkspaceWarnings(workspacePath),
+      // For the "no one tracked yet" message: a ladder that exists here, ready to type.
+      ladderHint: { value: arg, tip },
     });
   });
 

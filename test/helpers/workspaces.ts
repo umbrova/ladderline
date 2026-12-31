@@ -32,4 +32,8 @@ export function freshWorkspace(): TempWorkspace {
   return { dir, workspace, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
+/** The ladder in the 0.1.x fixture. New workspaces don't have it. */
 export const LADDER = "generic-ic-ladder.yaml";
+
+/** The same skills in a new workspace, under the file's new name. */
+export const NEW_LADDER = "engineering-ladder.yaml";

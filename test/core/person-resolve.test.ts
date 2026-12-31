@@ -7,7 +7,7 @@ import { buildCaseData } from "../../src/core/case.js";
 import { buildExportZip } from "../../src/core/export.js";
 import { buildPersonOverview } from "../../src/core/overview.js";
 import { PersonNotTrackedError, AmbiguousPersonError } from "../../src/core/errors.js";
-import { copyFixture, freshWorkspace, LADDER, type TempWorkspace } from "../helpers/workspaces.js";
+import { copyFixture, freshWorkspace, LADDER, NEW_LADDER, type TempWorkspace } from "../helpers/workspaces.js";
 
 let ws: TempWorkspace;
 afterEach(() => ws?.cleanup());
@@ -24,9 +24,9 @@ describe("4. every command takes a name or id:<id>", () => {
 
   it("keeps ignoring punctuation, with the new Unicode rule", () => {
     ws = freshWorkspace();
-    trackPerson(ws.workspace, "Dr. Smith", { ladder: LADDER, as: "report" });
-    trackPerson(ws.workspace, "Siobhán O'Brien", { ladder: LADDER, as: "report" });
-    trackPerson(ws.workspace, "प्रिया", { ladder: LADDER, as: "report" });
+    trackPerson(ws.workspace, "Dr. Smith", { ladder: NEW_LADDER, as: "report" });
+    trackPerson(ws.workspace, "Siobhán O'Brien", { ladder: NEW_LADDER, as: "report" });
+    trackPerson(ws.workspace, "प्रिया", { ladder: NEW_LADDER, as: "report" });
     expect(id("Dr Smith")).toBe("dr-smith");
     expect(id("dr. smith")).toBe("dr-smith");
     expect(id("Siobhán O’Brien")).toBe("siobhán-o-brien");
@@ -52,8 +52,8 @@ describe("4. every command takes a name or id:<id>", () => {
 
   it("lets an exact name win over a loose one", () => {
     ws = freshWorkspace();
-    trackPerson(ws.workspace, "Dr. Smith", { ladder: LADDER, as: "report" });
-    trackPerson(ws.workspace, "Dr Smith", { ladder: LADDER, as: "report" });
+    trackPerson(ws.workspace, "Dr. Smith", { ladder: NEW_LADDER, as: "report" });
+    trackPerson(ws.workspace, "Dr Smith", { ladder: NEW_LADDER, as: "report" });
     expect(id("Dr Smith")).toBe("dr-smith-2");
     expect(id("dr. smith")).toBe("dr-smith");
     // Neither name is an exact match for this one, and both match loosely.

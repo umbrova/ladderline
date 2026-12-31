@@ -16,9 +16,8 @@ import { runDashboard } from "./commands/dashboard.js";
 import { runRepair } from "./commands/repair.js";
 import { closePrompts } from "./commands/prompt.js";
 import { findWorkspaceRoot } from "./core/workspace.js";
-import { buildStalenessNudgeText } from "./core/insights.js";
 import { legacyLeftoverHint } from "./core/repair.js";
-import { printInfo, printWarning } from "./commands/output.js";
+import { printWarning } from "./commands/output.js";
 
 // package.json sits one level above both src/cli.ts and dist/cli.js, and npm
 // always ships it with an installed package, so this works in all three cases.
@@ -34,18 +33,13 @@ program
 program.addHelpText("after", "\nFull docs: https://github.com/umbrova/ladderline/wiki");
 
 program.hook("preAction", (thisCommand, actionCommand) => {
-  if (actionCommand.name() === "init") return;
+  if (["init", "repair"].includes(actionCommand.name())) return;
   try {
-    const workspace = findWorkspaceRoot();
     // Only point to repair; never change anything here.
-    if (actionCommand.name() !== "repair") {
-      const hint = legacyLeftoverHint(workspace);
-      if (hint) printWarning(`${hint}\n`);
-    }
-    const nudge = buildStalenessNudgeText(workspace);
-    if (nudge) printInfo(`${nudge}\n`);
+    const hint = legacyLeftoverHint(findWorkspaceRoot());
+    if (hint) printWarning(`${hint}\n`);
   } catch {
-    // no workspace yet, or nothing tracked — nothing to nudge about
+    // no workspace yet, so nothing to repair
   }
 });
 
@@ -151,11 +145,11 @@ program
   .command("case [person]")
   .description("Assemble a case for one person (a name or id:<id>), or all tracked people with --all")
   .requiredOption("--cycle <name>", "which defined cycle to pull notes from")
-  .option("--format <format>", "docx (default) or md", "docx")
+  .option("--format <format>", "docx or md", "docx")
   .option("--all", "generate for every tracked person (optionally filtered with --as)")
   .option("--as <relationship>", "with --all, only report | self | mentee | cross-team | peer")
   .option("--prompt", "also write a sibling .prompt.txt for pasting into an LLM")
-  .action(async (name: string | undefined, options: { cycle: string; format: "docx" | "md"; all?: boolean; as?: string; prompt?: boolean }) => {
+  .action(async (name: string | undefined, options: { cycle: string; format: string; all?: boolean; as?: string; prompt?: boolean }) => {
     if (!options.all && !name) {
       console.error("✗ Provide a person's name, or use --all to generate for everyone.");
       process.exitCode = 1;
@@ -176,7 +170,7 @@ notagCmd
 
 program
   .command("export")
-  .description("Zip the workspace (or a filtered slice of it) for backup or sharing")
+  .description("Back up the whole workspace to a zip, or share a filtered slice of it")
   .option("--person <person>", "only export this person's notes (a name or id:<id>)")
   .option("--cycle <name>", "only export notes from this cycle, across everyone")
   .option("--since <date>", "only export notes logged on or after this date (YYYY-MM-DD)")
@@ -203,8 +197,8 @@ program
   .command("dashboard")
   .description("Launch the local web dashboard")
   .option("--port <port>", "port to listen on", "4200")
-  .action((options: { port?: string }) => {
-    runDashboard(options);
+  .action(async (options: { port?: string }) => {
+    await runDashboard(options);
   });
 
 await program.parseAsync(process.argv);

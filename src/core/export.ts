@@ -1,8 +1,13 @@
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import AdmZip from "adm-zip";
 import { listTrackedPeople, resolvePerson } from "./people.js";
 import { readPersonNotes } from "./notes.js";
+import { assertSafeCycleName, listCycles, noteBelongsToCycle, type CycleRecord } from "./cycles.js";
+import { assertValidDate } from "./dates.js";
+import { ladderFilePath } from "./ladder.js";
+import { gitRootOf } from "./safe-path.js";
+import { CycleNotFoundError, LadderlineError, NothingMatchedError } from "./errors.js";
 
 export interface ExportFilters {
   /** A name or id:<id>. An unknown or ambiguous person is an error. */
@@ -11,54 +16,97 @@ export interface ExportFilters {
   since?: string;
 }
 
+const ROOT = "ladderline";
+
+/** An empty filter (--person "") still counts as one, so it can never turn into a full export. */
+export function isFullExport(filters: ExportFilters): boolean {
+  return filters.person === undefined && filters.cycle === undefined && filters.since === undefined;
+}
+
+/**
+ * Every file in the workspace, as paths with forward slashes; git's own files
+ * (.git), which are never copied; and anything that can't go in a zip: links,
+ * and names containing a backslash (which a zip reads as a folder).
+ */
+export function listWorkspaceFiles(workspacePath: string): { files: string[]; leftOut: string[]; git: string[] } {
+  const files: string[] = [];
+  const git: string[] = [];
+  const leftOut: string[] = [];
+  const visit = (folder: string) => {
+    for (const entry of readdirSync(join(workspacePath, folder), { withFileTypes: true })) {
+      const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
+      if (gitRootOf(entry.name) !== undefined) git.push(path);
+      else if (entry.name.includes("\\")) leftOut.push(path);
+      else if (entry.isDirectory()) visit(path);
+      else if (entry.isFile()) files.push(path);
+      else leftOut.push(path);
+    }
+  };
+  visit("");
+  return { files: files.sort(), leftOut, git };
+}
+
+/** With no filters, a complete backup: every file as it is, except git's own. With filters, a slice of the active people. */
 export function buildExportZip(workspacePath: string, filters: ExportFilters): AdmZip {
   const zip = new AdmZip();
-  const root = "ladderline";
+  const add = (path: string) => zip.addFile(`${ROOT}/${path}`, readFileSync(join(workspacePath, path)));
 
-  const people = filters.person ? [resolvePerson(workspacePath, filters.person)] : listTrackedPeople(workspacePath);
-
-  zip.addLocalFile(join(workspacePath, "config.yaml"), root);
-  if (existsSync(join(workspacePath, "cycles.yaml"))) {
-    zip.addLocalFile(join(workspacePath, "cycles.yaml"), root);
+  if (isFullExport(filters)) {
+    listWorkspaceFiles(workspacePath).files.forEach(add);
+    return zip;
   }
 
-  const includedLadders = new Set<string>();
-  const filtered = Boolean(filters.cycle || filters.since);
+  if (filters.since !== undefined) assertValidDate(filters.since, "--since date");
+  let cycle: CycleRecord | undefined;
+  if (filters.cycle !== undefined) {
+    const cycles = listCycles(workspacePath);
+    cycle = cycles.find((c) => c.name === filters.cycle);
+    if (!cycle) throw new CycleNotFoundError(filters.cycle, cycles.map((c) => c.name));
+    // The name becomes part of the zip's file name, and cycles.yaml can be edited by hand.
+    assertSafeCycleName(cycle.name);
+  }
 
+  // Only active people: archived ones are only ever in a full export.
+  const people = filters.person === undefined ? listTrackedPeople(workspacePath) : [resolvePerson(workspacePath, filters.person)];
+
+  add("config.yaml");
+  if (existsSync(join(workspacePath, "cycles.yaml"))) add("cycles.yaml");
+
+  const includedLadders = new Set<string>();
+  let noteCount = 0;
   for (const person of people) {
     let files: string[];
-    if (filtered) {
+    if (cycle || filters.since !== undefined) {
       // A slice by cycle or date can only use notes whose date and cycle can be read.
       files = readPersonNotes(workspacePath, person)
-        .notes.filter((n) => {
-          if (filters.cycle && n.frontmatter.cycle !== filters.cycle) return false;
-          if (filters.since && n.frontmatter.date < filters.since) return false;
-          return true;
-        })
+        .notes.filter((n) => (!cycle || noteBelongsToCycle(n.frontmatter, cycle)) && (filters.since === undefined || n.frontmatter.date >= filters.since))
         .map((n) => n.filename);
     } else {
-      // A full or one-person export is a backup: every note file, even ones that can't be read.
+      // Everything one person has: every note file, even ones that can't be read.
       files = readdirSync(person.dir, { withFileTypes: true })
         .filter((e) => e.isFile() && e.name.endsWith(".md"))
         .map((e) => e.name)
         .sort();
     }
 
-    if (files.length === 0 && !filters.person) continue;
+    noteCount += files.length;
+    if (files.length === 0 && filters.person === undefined) continue;
 
     // The folder name is the person's ID, unchanged.
-    zip.addLocalFile(join(person.dir, "person.yaml"), `${root}/${person.id}`);
-    for (const file of files) {
-      zip.addLocalFile(join(person.dir, file), `${root}/${person.id}`);
-    }
-    includedLadders.add(person.record.ladder);
-  }
-
-  for (const ladderFile of includedLadders) {
-    if (existsSync(join(workspacePath, "ladders", ladderFile))) {
-      zip.addLocalFile(join(workspacePath, "ladders", ladderFile), `${root}/ladders`);
+    for (const file of ["person.yaml", ...files]) add(`${person.id}/${file}`);
+    try {
+      includedLadders.add(basename(ladderFilePath(workspacePath, person.record.ladder)));
+    } catch (err) {
+      // A missing ladder, or one outside ladders/, isn't copied; it's reported for that person elsewhere.
+      if (!(err instanceof LadderlineError)) throw err;
     }
   }
+  // One person with no notes yet is still a match for --person alone.
+  if (noteCount === 0 && (cycle || filters.since !== undefined)) {
+    const used = [filters.person && `--person "${filters.person}"`, cycle && `--cycle "${cycle.name}"`, filters.since && `--since ${filters.since}`];
+    throw new NothingMatchedError(`No notes match ${used.filter(Boolean).join(" and ")}, so no zip was written.`);
+  }
+  for (const ladder of includedLadders) add(`ladders/${ladder}`);
 
   return zip;
 }

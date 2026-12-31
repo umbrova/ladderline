@@ -2,7 +2,7 @@
 
 ## Guiding principle
 
-Ladderline's core promise is "never invent, never lose evidence." The error philosophy follows the same spirit: **refuse and explain, rather than guess and proceed.** This is a stricter posture than most CLI tools default to, because a silent mistake here doesn't just cost a developer a few minutes — it can quietly cost someone their promotion evidence.
+Ladderline's core promise is "never invent, never lose evidence." The error philosophy follows the same spirit: **refuse and explain, rather than guess and proceed.** This is a stricter posture than most CLI tools default to, because a silent mistake here doesn't just cost a few minutes — it can quietly cost someone their promotion evidence.
 
 ## Rules
 
@@ -16,7 +16,7 @@ Ladderline's core promise is "never invent, never lose evidence." The error phil
 - Typos in `--tag`, person names, ladder filenames, or cycle names get a "did you mean" suggestion. This is handled by one shared helper (see below), applied consistently everywhere an identifier is typed — not reimplemented per command.
 
 **Confirm before anything destructive or ambiguous.**
-- `import` prompts explicitly (merge / skip / overwrite) when incoming data overlaps with the existing workspace.
+- `import` keeps your file when one in the zip differs from it, and lists every file it skipped; only `--force` overwrites. It checks the whole zip before writing anything, and stops if an ID belongs to different people here and in the zip.
 - A person name that matches more than one tracked person changes nothing and lists each match's name, ID and ladder, so you can pick one with `id:<id>`.
 - Any command that would delete a note or a person asks first. There is no built-in undo in a plain-files tool unless the user is also using git on the workspace, so accidental loss is unusually costly here.
 

@@ -16,7 +16,7 @@ describe("import", () => {
   beforeEach(() => {
     sourceDir = mkdtempSync(join(tmpdir(), "ladderline-source-"));
     sourceWorkspace = createWorkspace(sourceDir);
-    trackPerson(sourceWorkspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(sourceWorkspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(sourceWorkspace, "Sarah Chen", { tag: "technical-direction", date: "2026-02-10", text: "original note" });
 
     zipPath = join(sourceDir, "export.zip");
@@ -48,7 +48,7 @@ describe("import", () => {
   it("refuses to overwrite a conflicting file by default", () => {
     const targetDir = mkdtempSync(join(tmpdir(), "ladderline-target-"));
     const targetWorkspace = createWorkspace(targetDir);
-    trackPerson(targetWorkspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(targetWorkspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(targetWorkspace, "Sarah Chen", { tag: "technical-direction", date: "2026-02-10", text: "a DIFFERENT local note, same filename" });
 
     const result = importZip(targetDir, zipPath, {});
@@ -62,7 +62,7 @@ describe("import", () => {
   it("overwrites conflicts when --force is passed", () => {
     const targetDir = mkdtempSync(join(tmpdir(), "ladderline-target-"));
     const targetWorkspace = createWorkspace(targetDir);
-    trackPerson(targetWorkspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(targetWorkspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(targetWorkspace, "Sarah Chen", { tag: "technical-direction", date: "2026-02-10", text: "a DIFFERENT local note, same filename" });
 
     importZip(targetDir, zipPath, { force: true });

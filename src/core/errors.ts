@@ -60,10 +60,10 @@ export class LadderNotFoundError extends LadderlineError {
 }
 
 export class PersonAlreadyTrackedError extends LadderlineError {
-  constructor(name: string, existingId: string, exampleId: string) {
+  constructor(name: string, existingId: string, exampleId: string, ladder: { arg: string; tip?: string }) {
     super(
       `"${name}" is already tracked (ID: ${existingId}). If this is a different person with the same name, add --id.`,
-      `Nothing was changed. For example: ladderline track "${name}" --id ${exampleId} --ladder <file> --as <relationship>`
+      `Nothing was changed. For example: ladderline track "${name}" --id ${exampleId} --ladder ${ladder.arg} --as <relationship>${ladder.tip ? `\n  ${ladder.tip}` : ""}`
     );
   }
 }
@@ -200,13 +200,12 @@ export function findClosestMatch(input: string, options: string[]): string | und
 }
 
 export class PersonNotTrackedError extends LadderlineError {
-  constructor(name: string, extra: { closest?: string; hint?: string } = {}) {
+  constructor(name: string, extra: { closest?: string; hint?: string; ladder: { arg: string; tip?: string } }) {
     const isId = name.startsWith("id:");
+    const { arg, tip } = extra.ladder;
     const base = extra.closest
       ? `Did you mean: ${extra.closest}?`
-      : isId
-        ? `Run: ladderline track "<name>" --ladder <file> --as <relationship>`
-        : `Run: ladderline track "${name}" --ladder <file> --as <report|self|mentee|cross-team|peer>`;
+      : `Run: ladderline track "${isId ? "<name>" : name}" --ladder ${arg} --as <report|self|mentee|cross-team|peer>${tip ? `\n  ${tip}` : ""}`;
     super(`"${name}" isn't tracked${isId ? "" : " yet"}.`, extra.hint ? `${base}\n  ${extra.hint}` : base);
   }
 }
@@ -260,10 +259,12 @@ export class EmptyCaseError extends LadderlineError {
     personName: string,
     cycleName: string,
     /** Notes that couldn't be used, so the command can still show why. */
-    public warnings: Array<{ file: string; message: string; suggestion?: string }> = []
+    public warnings: Array<{ file: string; message: string; suggestion?: string }> = [],
+    /** Notes from this cycle that can't be in a case because they have no tag. */
+    public untagged?: { files: string[]; tags: string[] }
   ) {
     super(
-      `No notes found for "${personName}" in cycle "${cycleName}".`,
+      `No ${untagged?.files.length ? "tagged " : ""}notes found for "${personName}" in cycle "${cycleName}".`,
       `Nothing to build a case from yet.`
     );
   }
@@ -337,7 +338,7 @@ export class InvalidNoteFilenameError extends LadderlineError {
   constructor(filename: string, personName: string) {
     super(
       `"${filename}" isn't the name of a note file in ${personName}'s folder.`,
-      `--filename takes just the file name of a .md note, like 2026-02-10-reliability.md — no folders and no "..". Nothing was changed.`
+      `--filename takes just the file name of a .md note, like 2026-02-10-ownership.md — no folders and no "..". Nothing was changed.`
     );
   }
 }
@@ -347,6 +348,82 @@ export class UnsafeImportEntryError extends LadderlineError {
     super(
       `The zip contains "${entryName}", which would be written outside the ladderline/ folder.`,
       `Nothing was imported. Only import zips made by ladderline export, or check this one by hand.`
+    );
+  }
+}
+
+
+export class LadderLocationError extends LadderlineError {
+  constructor(ladder: string, hint: { file: string; tip?: string }) {
+    super(
+      `"${ladder}" can't be used as a ladder: it must be the name of a file directly inside ladders/.`,
+      `Use only the file's name, for example ladder: ${hint.file}${hint.tip ? `\n  ${hint.tip}` : ""}`
+    );
+  }
+}
+
+export class InvalidCaseFormatError extends LadderlineError {
+  constructor(format: string, formats: string[]) {
+    super(`"${format}" isn't a format case can write.`, `Formats that work: ${formats.join(", ")}`);
+  }
+}
+
+/** The filters are fine, but nothing in the workspace matches them. */
+export class NothingMatchedError extends LadderlineError {}
+
+export class InvalidPortError extends LadderlineError {
+  constructor(value: string) {
+    super(
+      `"${value}" isn't a valid --port: use a whole number from 1 to 65535, or 0 for any free port.`,
+      `For example: ladderline dashboard --port 4200`
+    );
+  }
+}
+
+export class PortUnavailableError extends LadderlineError {
+  constructor(port: number, inUse: boolean, freePort: number) {
+    super(
+      inUse ? `Port ${port} is already in use, maybe by another dashboard.` : `This computer doesn't allow Ladderline to use port ${port}.`,
+      `Try: ladderline dashboard --port ${freePort}`
+    );
+  }
+}
+
+export class UnreadableZipError extends LadderlineError {
+  constructor(path: string, reason: string) {
+    super(`"${path}" can't be read as a zip made by ladderline export: ${reason}`, `Nothing was imported. Check the path and the file.`);
+  }
+}
+
+export class InvalidImportEntryError extends LadderlineError {
+  constructor(entryName: string, problem: string) {
+    super(`"${entryName}" ${problem}.`, `Nothing was imported.`);
+  }
+}
+
+export class ImportTooLargeError extends LadderlineError {
+  constructor(found: string) {
+    super(
+      `This zip unpacks to ${found}, and import takes at most 20,000 files and 200 MB.`,
+      `Nothing was imported. If you trust this zip, unzip it by hand instead.`
+    );
+  }
+}
+
+/** One ID held by different people here and in a zip. A name is undefined if it can't be read. */
+export interface PersonClash {
+  id: string;
+  here?: string;
+  inZip?: string;
+}
+
+export class DifferentPeopleError extends LadderlineError {
+  constructor(clashes: PersonClash[]) {
+    const who = (name?: string) => (name === undefined ? "a name that can't be read" : `"${name}"`);
+    super(
+      `The zip and this workspace use the same ID for different people, so nothing was imported:\n` +
+        clashes.map((c) => `  - ${c.id}: ${who(c.here)} here, ${who(c.inZip)} in the zip`).join("\n"),
+      `To keep them apart, import the zip in a folder with no Ladderline workspace in it or above it. If it's the same person, write their name the same way in both person.yaml files, then try again.`
     );
   }
 }

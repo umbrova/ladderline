@@ -25,19 +25,19 @@ describe("removeLadder", () => {
   });
 
   it("removes a ladder nobody is assigned to", () => {
-    removeLadder(workspace, "generic-ic-ladder.yaml", {});
-    expect(existsSync(join(workspace, "ladders", "generic-ic-ladder.yaml"))).toBe(false);
+    removeLadder(workspace, "engineering-ladder.yaml", {});
+    expect(existsSync(join(workspace, "ladders", "engineering-ladder.yaml"))).toBe(false);
   });
 
   it("refuses to remove a ladder someone is still assigned to", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
-    expect(() => removeLadder(workspace, "generic-ic-ladder.yaml", {})).toThrow(LadderInUseError);
-    expect(existsSync(join(workspace, "ladders", "generic-ic-ladder.yaml"))).toBe(true);
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
+    expect(() => removeLadder(workspace, "engineering-ladder.yaml", {})).toThrow(LadderInUseError);
+    expect(existsSync(join(workspace, "ladders", "engineering-ladder.yaml"))).toBe(true);
   });
 
   it("removes it anyway when --force is passed", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
-    removeLadder(workspace, "generic-ic-ladder.yaml", { force: true });
-    expect(existsSync(join(workspace, "ladders", "generic-ic-ladder.yaml"))).toBe(false);
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
+    removeLadder(workspace, "engineering-ladder.yaml", { force: true });
+    expect(existsSync(join(workspace, "ladders", "engineering-ladder.yaml"))).toBe(false);
   });
 });

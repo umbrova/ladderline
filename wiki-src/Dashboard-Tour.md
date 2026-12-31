@@ -1,6 +1,6 @@
 # Dashboard Tour
 
-`ladderline dashboard` starts a local web server (default `http://127.0.0.1:4200`, reachable only on your own machine) with five views. All the screenshots below use the same small example team — John Doe and Erika Mustermann — so you can see how the views relate to each other.
+`ladderline dashboard` starts a local web server (default `http://127.0.0.1:4200`, reachable only on your own machine) with five views. All the screenshots below use the same small example team — John Doe and Erika Mustermann — so you can see how the views relate to each other. They use an engineering ladder; every view works the same with any other ladder.
 
 ## Person
 

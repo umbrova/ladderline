@@ -28,20 +28,20 @@ describe("seedDemoData", () => {
     expect(people[0].record.name).toBe("Demo Person");
   });
 
-  it("creates 3 notes, all clearly marked as demo content", () => {
+  it("creates 4 notes, all clearly marked as demo content", () => {
     seedDemoData(workspace);
     const notes = listNotes(workspace, "Demo Person");
-    expect(notes).toHaveLength(3);
+    expect(notes).toHaveLength(4);
     expect(notes.every((n) => n.body.startsWith("[DEMO]"))).toBe(true);
   });
 
   it("deliberately leaves one competency with zero notes, to demonstrate a gap", () => {
     seedDemoData(workspace);
     const overview = buildPersonOverview(workspace, "Demo Person");
-    const reliability = overview.sections.find((s) => s.tagId === "reliability")!;
-    expect(reliability.noteCount).toBe(0);
+    const gaps = overview.sections.filter((s) => s.noteCount === 0);
+    expect(gaps.map((s) => s.tagId)).toEqual(["helping-others-grow"]);
     const withEvidence = overview.sections.filter((s) => s.noteCount > 0);
-    expect(withEvidence).toHaveLength(3);
+    expect(withEvidence).toHaveLength(4);
   });
 
   it("defines a cycle covering the seeded notes' dates", () => {

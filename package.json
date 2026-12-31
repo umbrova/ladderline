@@ -1,7 +1,7 @@
 {
   "name": "@umbrova/ladderline",
-  "version": "0.1.2",
-  "description": "Track career-ladder evidence, locally, as it happens. A local-first CLI for engineering managers — plain files, no server, nothing invented.",
+  "version": "0.2.0",
+  "description": "Track career-ladder evidence, locally, as it happens. A local-first CLI for managers in any department — plain files, nothing sent anywhere, nothing invented.",
   "main": "index.js",
   "scripts": {
     "build": "tsc && node scripts/copy-templates.mjs && node scripts/build-docs.mjs",
@@ -11,7 +11,7 @@
   },
   "keywords": [
     "cli",
-    "engineering-management",
+    "people-management",
     "career-ladder",
     "promotion",
     "performance-review",
