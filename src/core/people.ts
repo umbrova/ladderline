@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { dump as dumpYaml } from "js-yaml";
+import { load as parseYaml, dump as dumpYaml } from "js-yaml";
 import {
   LadderlineError,
   PersonAlreadyTrackedError,
@@ -13,11 +13,13 @@ import {
   InvalidPersonIdError,
   ReservedPersonIdError,
   PersonIdTakenError,
+  BrokenPersonFileError,
+  IdPrefixNameError,
   findClosestMatch,
 } from "./errors.js";
 import { listLadders, loadLadder } from "./ladder.js";
 import { isDirectChildFolder } from "./safe-path.js";
-import { readYamlFile, firstLineOf } from "./text.js";
+import { readTextFile, readYamlFile, firstLineOf } from "./text.js";
 import { legacyLeftoverHint } from "./repair.js";
 
 export const VALID_RELATIONSHIPS = ["report", "self", "mentee", "cross-team", "peer"] as const;
@@ -47,6 +49,18 @@ export interface PersonWarning {
   personId?: string;
   file: string;
   message: string;
+  suggestion?: string;
+}
+
+/** Someone whose folder has a person.yaml that can't be used. */
+export interface BrokenPerson {
+  id: string;
+  archived: boolean;
+  /** Their name, if it can still be made out in the file. */
+  name?: string;
+  file: string;
+  /** What's wrong, to follow the file name: "isn't valid YAML (…)". */
+  problem: string;
   suggestion?: string;
 }
 
@@ -128,7 +142,25 @@ function looseNameKey(name: string): string {
 // Reading people from disk
 // ---------------------------------------------------------------------------
 
-function readPersonFolder(parentDir: string, folder: string, archived: boolean, fileLabel: string): { person?: Person; warning?: PersonWarning } {
+/** The name in a person.yaml that isn't valid YAML, read from its name: line alone. */
+function nameFromBrokenYaml(yamlPath: string): string | undefined {
+  let line: string | undefined;
+  try {
+    line = /^name[ \t]*:[ \t]*(\S.*)$/m.exec(readTextFile(yamlPath))?.[1].trim();
+  } catch {
+    return undefined;
+  }
+  if (!line) return undefined;
+  try {
+    const value = parseYaml(line);
+    if (typeof value === "string" && value.trim() !== "") return value;
+  } catch {
+    // The name itself is what's broken, for example an unclosed quote.
+  }
+  return line.replace(/^["']|["']$/g, "").trim() || undefined;
+}
+
+function readPersonFolder(parentDir: string, folder: string, archived: boolean, fileLabel: string): { person?: Person; broken?: BrokenPerson } {
   const dir = join(parentDir, folder);
   const yamlPath = join(dir, "person.yaml");
   if (!existsSync(yamlPath)) return {};
@@ -137,16 +169,20 @@ function readPersonFolder(parentDir: string, folder: string, archived: boolean, 
   try {
     data = readYamlFile(yamlPath);
   } catch (err) {
-    return { warning: { personId: folder, file: fileLabel, message: `isn't valid YAML (${firstLineOf(err)}), so this person is left out.` } };
+    return {
+      broken: { id: folder, archived, name: nameFromBrokenYaml(yamlPath), file: fileLabel, problem: `isn't valid YAML (${firstLineOf(err)})` },
+    };
   }
   const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
   const missing = ["name", "ladder", "as"].filter((field) => typeof d[field] !== "string" || (d[field] as string).trim() === "");
   if (missing.length > 0) {
     return {
-      warning: {
-        personId: folder,
+      broken: {
+        id: folder,
+        archived,
+        name: missing.includes("name") ? undefined : (d.name as string),
         file: fileLabel,
-        message: `is missing ${missing.map((m) => `"${m}"`).join(", ")}, so this person is left out.`,
+        problem: `is missing ${missing.map((m) => `"${m}"`).join(", ")}`,
         suggestion: `A person.yaml needs name, ladder and as, for example:\n  name: Sarah Chen\n  ladder: generic-ic-ladder.yaml\n  as: report`,
       },
     };
@@ -172,25 +208,32 @@ const byId = (a: Person, b: Person) => (a.id < b.id ? -1 : a.id > b.id ? 1 : Num
 export function listPeople(
   workspacePath: string,
   options: { includeArchived?: boolean; checkLadders?: boolean } = {}
-): { people: Person[]; warnings: PersonWarning[] } {
+): { people: Person[]; warnings: PersonWarning[]; broken: BrokenPerson[] } {
   const people: Person[] = [];
-  const warnings: PersonWarning[] = [];
+  const broken: BrokenPerson[] = [];
 
   for (const folder of folderNames(workspacePath)) {
     if (LADDERLINE_FOLDERS.includes(idKey(folder))) continue;
-    const { person, warning } = readPersonFolder(workspacePath, folder, false, `${folder}/person.yaml`);
-    if (person) people.push(person);
-    if (warning) warnings.push(warning);
+    const result = readPersonFolder(workspacePath, folder, false, `${folder}/person.yaml`);
+    if (result.person) people.push(result.person);
+    if (result.broken) broken.push(result.broken);
   }
 
   if (options.includeArchived) {
     const archivedRoot = join(workspacePath, "archived");
     for (const folder of folderNames(archivedRoot)) {
-      const { person, warning } = readPersonFolder(archivedRoot, folder, true, `archived/${folder}/person.yaml`);
-      if (person) people.push(person);
-      if (warning) warnings.push(warning);
+      const result = readPersonFolder(archivedRoot, folder, true, `archived/${folder}/person.yaml`);
+      if (result.person) people.push(result.person);
+      if (result.broken) broken.push(result.broken);
     }
   }
+
+  const warnings: PersonWarning[] = broken.map((b) => ({
+    personId: b.id,
+    file: b.file,
+    message: `${b.problem}, so this person is left out.`,
+    suggestion: b.suggestion,
+  }));
 
   if (options.checkLadders) {
     for (const person of people) {
@@ -208,7 +251,7 @@ export function listPeople(
     }
   }
 
-  return { people: people.sort(byId), warnings };
+  return { people: people.sort(byId), warnings, broken };
 }
 
 /** Every active person, in ID order. */
@@ -234,10 +277,26 @@ export function personLabels(people: Person[]): Map<string, string> {
  * exact name match wins over a loose one. More than one match is an error
  * that lists them all; so is no match. Only active people are searched,
  * unless includeArchived (used by purge alone); archived people are then
- * also reachable as id:archived/<id>.
+ * also reachable as id:archived/<id>. People whose person.yaml is broken are
+ * matched too, so the error says that instead of "isn't tracked", and a name
+ * they share with someone else is never quietly taken to mean the other person.
  */
-export function resolvePerson(workspacePath: string, ref: string, options: { includeArchived?: boolean } = {}): Person {
-  const { people } = listPeople(workspacePath, { includeArchived: options.includeArchived });
+export function resolvePerson(
+  workspacePath: string,
+  ref: string,
+  options: { includeArchived?: boolean; /** false inside repair itself */ repairHint?: boolean } = {}
+): Person {
+  const { people, broken } = listPeople(workspacePath, { includeArchived: options.includeArchived });
+  const candidates: Candidate[] = [
+    ...people.map((person) => ({ id: person.id, archived: person.archived, name: person.record.name, person })),
+    ...broken.map((b) => ({ id: b.id, archived: b.archived, name: b.name, broken: b })),
+  ];
+  const named = candidates.filter((c): c is Candidate & { name: string } => c.name !== undefined);
+  const notTracked = (known: string[], query: string) =>
+    new PersonNotTrackedError(ref, {
+      closest: findClosestMatch(query, [...new Set(known)]),
+      hint: options.repairHint === false ? undefined : legacyLeftoverHint(workspacePath),
+    });
 
   if (ref.startsWith("id:")) {
     let wanted = ref.slice(3).trim();
@@ -246,35 +305,58 @@ export function resolvePerson(workspacePath: string, ref: string, options: { inc
       wanted = wanted.slice("archived/".length);
       archived = true;
     }
-    const matches = people.filter((p) => p.archived === archived && idKey(p.id) === idKey(wanted));
-    if (matches.length === 1) return matches[0];
-    if (matches.length > 1) throw new AmbiguousPersonError(ref, matches);
-    throw notTracked(workspacePath, ref, people.map((p) => `id:${p.id}`), `id:${wanted}`);
+    const matches = candidates.filter((c) => c.archived === archived && idKey(c.id) === idKey(wanted));
+    if (matches.length > 0) return onlyMatch(ref, matches);
+    throw notTracked(candidates.map((c) => `id:${c.id}`), `id:${wanted}`);
   }
 
-  const exact = people.filter((p) => exactNameKey(p.record.name) === exactNameKey(ref));
-  if (exact.length === 1) return exact[0];
-  if (exact.length > 1) throw new AmbiguousPersonError(ref, exact);
+  const exact = named.filter((c) => exactNameKey(c.name) === exactNameKey(ref));
+  if (exact.length > 0) return onlyMatch(ref, exact);
 
-  const loose = looseNameKey(ref) === "" ? [] : people.filter((p) => looseNameKey(p.record.name) === looseNameKey(ref));
-  if (loose.length === 1) return loose[0];
-  if (loose.length > 1) throw new AmbiguousPersonError(ref, loose);
+  const loose = looseNameKey(ref) === "" ? [] : named.filter((c) => looseNameKey(c.name) === looseNameKey(ref));
+  if (loose.length > 0) return onlyMatch(ref, loose);
 
-  throw notTracked(workspacePath, ref, people.map((p) => p.record.name), ref);
+  // A broken file may not show its name at all, so also try the folder this name would have.
+  const byFolder = candidates.filter((c) => c.broken && [makePersonId(ref), slugify(ref)].includes(idKey(c.id)));
+  if (byFolder.length > 0) return onlyMatch(ref, byFolder);
+
+  throw notTracked(named.map((c) => c.name), ref);
 }
 
-function notTracked(workspacePath: string, ref: string, candidates: string[], query: string): PersonNotTrackedError {
-  const closest = findClosestMatch(query, [...new Set(candidates)]);
-  return new PersonNotTrackedError(ref, { closest, hint: legacyLeftoverHint(workspacePath) });
+interface Candidate {
+  id: string;
+  archived: boolean;
+  name?: string;
+  /** Exactly one of these two is set. */
+  person?: Person;
+  broken?: BrokenPerson;
 }
 
-/** True if exactly one, or more than one, active person matches. */
+/** The one person that matched. More than one is ambiguous, and a broken person.yaml is an error. */
+function onlyMatch(ref: string, matches: Candidate[]): Person {
+  if (matches.length > 1) {
+    throw new AmbiguousPersonError(
+      ref,
+      matches.map((c) => ({
+        id: c.id,
+        archived: c.archived,
+        record: { name: c.name ?? c.id, ladder: c.person?.record.ladder ?? "" },
+        broken: c.broken !== undefined,
+      }))
+    );
+  }
+  const [match] = matches;
+  if (match.person) return match.person;
+  throw new BrokenPersonFileError(ref, match.broken!);
+}
+
+/** True if any active person matches: one, several, or one whose person.yaml is broken. */
 export function isTracked(workspacePath: string, name: string): boolean {
   try {
     resolvePerson(workspacePath, name);
     return true;
   } catch (err) {
-    if (err instanceof AmbiguousPersonError) return true;
+    if (err instanceof AmbiguousPersonError || err instanceof BrokenPersonFileError) return true;
     if (err instanceof PersonNotTrackedError) return false;
     throw err;
   }
@@ -326,8 +408,11 @@ export function trackPersonDetailed(
   name: string,
   options: { ladder: string; as: string; id?: string }
 ): { id: string; notices: string[] } {
+  if (/^\s*id:/i.test(name)) throw new IdPrefixNameError(name);
+
   let id: string;
   let notices: string[] = [];
+  const { broken } = listPeople(workspacePath, { includeArchived: true });
 
   if (options.id !== undefined) {
     const wanted = options.id;
@@ -335,6 +420,8 @@ export function trackPersonDetailed(
       throw new InvalidPersonIdError(wanted, makePersonId(wanted));
     }
     if (isReservedId(wanted)) throw new ReservedPersonIdError(wanted);
+    const brokenHolder = broken.find((b) => idKey(b.id) === idKey(wanted));
+    if (brokenHolder) throw new BrokenPersonFileError(`id:${wanted}`, brokenHolder, `Or choose another --id.`);
     const holder = takenIds(workspacePath).get(idKey(wanted));
     if (holder !== undefined) throw new PersonIdTakenError(wanted, holder ?? { name: wanted, archived: false });
     id = wanted;
@@ -344,6 +431,13 @@ export function trackPersonDetailed(
     const sameName = listTrackedPeople(workspacePath).find((p) => exactNameKey(p.record.name) === exactNameKey(name));
     if (sameName) {
       throw new PersonAlreadyTrackedError(name, sameName.id, freePersonId(workspacePath, `${base}-2`).id);
+    }
+    // Don't start a second Sarah Chen because the first one's person.yaml can't be read.
+    const sameBroken = broken.find(
+      (b) => !b.archived && (b.name === undefined ? idKey(b.id) === idKey(base) : exactNameKey(b.name) === exactNameKey(name))
+    );
+    if (sameBroken) {
+      throw new BrokenPersonFileError(name, sameBroken, `If this is a different person, choose an ID for them with --id.`);
     }
     ({ id, notices } = freePersonId(workspacePath, base));
   }

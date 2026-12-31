@@ -194,7 +194,7 @@ program
 
 program
   .command("repair")
-  .description("Move files that 0.1.x left outside a person's folder into a folder of their own")
+  .description("Move files that 0.1.x left outside a person's folder into the right person's folder")
   .action(async () => {
     await runRepair();
   });

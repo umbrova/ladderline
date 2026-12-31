@@ -36,6 +36,6 @@ export async function runUntrack(name: string, options: { purge?: boolean }): Pr
     purgePerson(workspace, `id:${plan.displayId}`);
     printSuccess(`Permanently deleted all data for "${plan.name}" (ID: ${plan.displayId}).`);
   } catch (err) {
-    printErrorAndSetExitCode(err);
+    printErrorAndSetExitCode(err, (ref) => `ladderline untrack "${ref}"${options.purge ? " --purge" : ""}`);
   }
 }

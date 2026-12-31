@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { findWorkspaceRoot } from "../core/workspace.js";
 import { buildCaseData, formatCaseAsMarkdown, buildPromptText, CaseData } from "../core/case.js";
 import { renderCaseAsDocx } from "../core/case-docx.js";
-import { listTrackedPeople, personRef } from "../core/people.js";
+import { listPeople, personRef } from "../core/people.js";
 import { listCycles, assertSafeCycleName } from "../core/cycles.js";
 import { isDirectChildFolder } from "../core/safe-path.js";
 import { CycleNotFoundError, EmptyCaseError, InvalidCycleNameError, LadderlineError } from "../core/errors.js";
@@ -79,7 +79,10 @@ export async function runCase(personName: string, options: CaseOptions): Promise
         throw new CycleNotFoundError(options.cycle, cycles.map((c) => c.name));
       }
 
-      let people = listTrackedPeople(workspace);
+      const listed = listPeople(workspace);
+      // Reported whatever --as says: a broken file may not show the relationship.
+      printFileWarnings(listed.warnings);
+      let people = listed.people;
       if (options.as) {
         people = people.filter((p) => p.record.as === options.as);
       }
@@ -124,6 +127,7 @@ export async function runCase(personName: string, options: CaseOptions): Promise
     printSuccess(`Case written: ${casePath}`);
     if (promptPath) printSuccess(`Prompt written: ${promptPath}`);
   } catch (err) {
-    printErrorAndSetExitCode(err);
+    const flags = `${format === "docx" ? "" : ` --format ${format}`}${options.prompt ? " --prompt" : ""}`;
+    printErrorAndSetExitCode(err, (ref) => `ladderline case "${ref}" --cycle "${options.cycle}"${flags}`);
   }
 }

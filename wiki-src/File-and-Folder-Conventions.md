@@ -91,7 +91,7 @@ Malformed hand-edits (a missing field, a typo'd tag) must **surface as a visible
 
 A note is flagged like this when its frontmatter is missing, never closed or isn't valid YAML, when its date is missing or isn't a real `YYYY-MM-DD` date, or when its tag isn't on the person's ladder. A flagged note is left out of cases and counts, but it is never hidden: `case` and `notag list` print the warning, and the dashboard shows a warning banner and lists the note in the Notes tab, marked with its problem and file name. One bad file never stops the others from being read.
 
-The same goes for a broken `person.yaml` or a missing or broken ladder: a warning appears for that person only, and everyone else works as normal.
+The same goes for a broken `person.yaml` or a missing or broken ladder: a warning appears for that person only, and everyone else works as normal. `case --all`, `notag list`, `export` and the dashboard report a broken `person.yaml`, and naming that person in a command says their file is broken.
 
 ## Deleting files manually needs no explicit resync
 

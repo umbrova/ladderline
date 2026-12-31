@@ -1,5 +1,6 @@
 import { findWorkspaceRoot } from "../core/workspace.js";
 import { listNotagNotes, listNoteProblems } from "../core/notes.js";
+import { listPeople } from "../core/people.js";
 import { printErrorAndSetExitCode, printFileWarnings } from "./output.js";
 
 export function runNotagList(options: { person?: string }): void {
@@ -7,7 +8,10 @@ export function runNotagList(options: { person?: string }): void {
     const workspace = findWorkspaceRoot();
     // Both throw for an unknown or ambiguous --person, before anything is printed.
     const notes = listNotagNotes(workspace, options.person);
-    const problems = listNoteProblems(workspace, { person: options.person });
+    const problems = [
+      ...(options.person ? [] : listPeople(workspace).warnings),
+      ...listNoteProblems(workspace, { person: options.person }),
+    ];
 
     if (notes.length === 0) {
       console.log("No notag entries found.");

@@ -1,7 +1,7 @@
 import { findWorkspaceRoot } from "../core/workspace.js";
 import { buildExportZip } from "../core/export.js";
-import { resolvePerson } from "../core/people.js";
-import { printSuccess, printErrorAndSetExitCode } from "./output.js";
+import { listPeople, resolvePerson } from "../core/people.js";
+import { printSuccess, printErrorAndSetExitCode, printFileWarnings } from "./output.js";
 
 export function runExport(options: { person?: string; cycle?: string; since?: string }): void {
   try {
@@ -18,6 +18,8 @@ export function runExport(options: { person?: string; cycle?: string; since?: st
 
     zip.writeZip(filename);
     printSuccess(`Exported: ${filename}`);
+    // Anyone whose person.yaml is broken isn't in the zip, so say so.
+    if (!person) printFileWarnings(listPeople(workspace).warnings);
   } catch (err) {
     printErrorAndSetExitCode(err);
   }

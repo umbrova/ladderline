@@ -55,6 +55,7 @@ The person's folder name is their **ID**, and it is printed when you track them.
 - **Different names, same ID.** If `"Dr. Smith"` and `"Dr Smith"` both give `dr-smith`, the second becomes `dr-smith-2`.
 - **Archived IDs are never reused.** If an archived person already has the ID, the new person gets the next free number (`raj-patel-2`), and a line says so.
 - **Refused IDs:** an empty ID (a name made only of punctuation), `ladders`, `archived`, and Windows device names such as `con`, `nul`, `aux`, `prn`, `com1` or `lpt1`. An `--id` must already be in ID form (for example `priya-mobile`, not `Priya Mobile`).
+- **Refused names:** a name starting with `id:`, because other commands would read it as an ID.
 
 ### Naming a person in other commands
 Every command that takes a person (`note`, `case`, `notag list`, `export --person`, `note-delete`, `untrack`) accepts either their **name** or **`id:<id>`**:
@@ -65,8 +66,9 @@ ladderline note --person "id:priya-mobile" ...
 ```
 
 - A name matches ignoring case, spacing and punctuation, so `"dr smith"` finds `"Dr. Smith"` and `O'Brien` works with either apostrophe. An exact name match wins over a loose one.
-- If more than one person matches, nothing changes; the command lists each one's name, ID and ladder, so you can pick one with `id:<id>`.
+- If more than one person matches, nothing changes; the command lists each one's name, ID and ladder, and shows how to pick one by ID in that command, for example `ladderline untrack "id:priya-mobile"`.
 - An unknown person is an error in every command.
+- If the person's `person.yaml` is broken, the command says so and names the file and the problem. `track` with that name is refused too, unless you add `--id` for a different person.
 - Only active people are matched. Archived people are only found by `untrack --purge`.
 
 ---
@@ -131,7 +133,7 @@ ladderline case --all --cycle 2026-Q1
 ladderline case --all --cycle 2026-Q1 --as report
 ladderline case --all --cycle 2026-Q1 --prompt
 ```
-Generates one file per tracked person into `./cases/<cycle>/`, e.g. `./cases/2026-Q1/john-doe.docx`. `--as` filters to a relationship (e.g. only direct reports). `--prompt` generates one `.prompt.txt` per person alongside each case. Anyone with zero notes that cycle, or whose ladder is missing or broken, is skipped with a warning; the rest still generate. Existing files are never overwritten — see above.
+Generates one file per tracked person into `./cases/<cycle>/`, e.g. `./cases/2026-Q1/john-doe.docx`. `--as` filters to a relationship (e.g. only direct reports). `--prompt` generates one `.prompt.txt` per person alongside each case. Anyone with zero notes that cycle, or whose ladder is missing or broken, is skipped with a warning; the rest still generate. A broken `person.yaml` is reported with its file name and problem, whatever `--as` says. Existing files are never overwritten — see above.
 
 ---
 
@@ -142,7 +144,7 @@ Lists notag entries (notes without a tag) so they can be reviewed and assigned. 
 ladderline notag list --person "John Doe"
 ```
 
-An unknown `--person` is an error. Notes that can't be read properly (see `case` above) are listed as warnings with their file names.
+An unknown `--person` is an error. Notes that can't be read properly (see `case` above) are listed as warnings with their file names. Without `--person`, so is any broken `person.yaml`.
 
 ---
 
@@ -167,7 +169,7 @@ ladderline export --cycle 2026-Q1          # just one cycle, across everyone
 ladderline export --since 2026-01-01       # everything logged after a date
 ```
 
-An unknown `--person` is an error. A full or one-person export includes every note file, even ones with problems; `--cycle` and `--since` include only notes that can be read.
+An unknown `--person` is an error. A full or one-person export includes every note file, even ones with problems; `--cycle` and `--since` include only notes that can be read. Someone whose `person.yaml` is broken is left out of the zip, and a warning names the file: fix it and export again for a complete backup.
 
 ---
 
@@ -225,7 +227,11 @@ Fixes workspaces where 0.1.x left a person's files in the wrong place. Before 0.
 ladderline repair
 ```
 
-For each leftover it shows the person, the folder it will use (a new ID, never an existing folder), and every note with its date and first line. **Every name with an empty ID shared one location in 0.1.x, so these notes may be about different people.** You choose which notes to move (`1,3-4`, `all` or `none`), then confirm. Chosen notes and `person.yaml` move into the new folder; nothing is overwritten, and the only change inside a moved note is its `person:` field. Notes you don't choose stay where they are.
+For each leftover it shows the person, the folder it will use (a new ID, never an existing folder), and every note with its date and first line. **Every name with an empty ID shared one location in 0.1.x, so these notes may be about different people.** You choose which notes to move (`1,3-4`, `all` or `none`), then confirm. Chosen notes and `person.yaml` move into the new folder; nothing is overwritten, and the only change inside a moved note is its `person:` field.
+
+**Notes without a `person.yaml`.** Notes you didn't choose, or that were left with no `person.yaml`, can go to people you already track. `repair` lists them, asks for a person (a name or `id:<id>`), then which notes are theirs, and confirms before moving them. This repeats until none are left; press Enter instead of naming a person to leave the rest where they are. If the person already has a note with the same file name, the moved one gets a free name (`2026-02-05-reliability-2.md`). The pointer in other commands goes away once nothing is left.
+
+If a `person.yaml` there is broken, fix it first, then run `repair` again. A note that isn't saved as UTF-8 text is left where it is.
 
 ---
 

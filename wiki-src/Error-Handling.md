@@ -10,7 +10,7 @@ Ladderline's core promise is "never invent, never lose evidence." The error phil
 - Logging a note for an untracked person refuses, rather than silently creating a phantom person or dropping the note.
 - Generating a case with zero notes in the given cycle refuses, rather than producing an empty but official-looking document.
 - A malformed ladder YAML file points at the specific file/field — never a raw parser stack trace.
-- A note, `person.yaml` or ladder that can't be read gives a ⚠ warning naming the file, and affects only that note or person. One bad file never hides or breaks the others.
+- A note, `person.yaml` or ladder that can't be read gives a ⚠ warning naming the file, and affects only that note or person. One bad file never hides or breaks the others. Naming a person whose `person.yaml` is broken says that, never "isn't tracked yet".
 
 **Suggest, don't just reject.**
 - Typos in `--tag`, person names, ladder filenames, or cycle names get a "did you mean" suggestion. This is handled by one shared helper (see below), applied consistently everywhere an identifier is typed — not reimplemented per command.

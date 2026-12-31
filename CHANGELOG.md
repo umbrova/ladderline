@@ -6,15 +6,17 @@ All notable changes to Ladderline are documented here. Format follows [Keep a Ch
 
 ### Added
 - People are identified by their folder name (their ID). `track` prints the ID, and `--id` picks one by hand, e.g. `track "Priya" --id priya-mobile` for a second person called Priya.
-- Every command that takes a person accepts a name or `id:<id>`. If a name matches more than one person, the command changes nothing and lists each one's name, ID and ladder.
-- `ladderline repair` moves the `person.yaml` and notes that 0.1.x left in the workspace root, `ladders/` or `archived/` into a folder of their own. It shows each note's date and first line, warns that they may be about different people, lets you choose which to move, and never overwrites. Other commands only point to it.
-- Warnings for notes Ladderline can't use (missing or broken frontmatter, a missing or invalid date, or an unknown tag, with "Did you mean"), naming the file, in `case`, `notag list` and the dashboard. A broken `person.yaml` or a missing or broken ladder gives a warning for that person only.
+- Every command that takes a person accepts a name or `id:<id>`. If a name matches more than one person, the command changes nothing, lists each one's name, ID and ladder, and shows how to pick one by ID in that command.
+- `ladderline repair` moves the `person.yaml` and notes that 0.1.x left in the workspace root, `ladders/` or `archived/` into a folder of their own. It shows each note's date and first line, warns that they may be about different people, lets you choose which to move, and never overwrites. Notes left there without a `person.yaml` can be given to people you already track: name a person, choose their notes, and repeat until none are left or you stop. Other commands only point to `repair`, until nothing is left to move.
+- Warnings for notes Ladderline can't use (missing or broken frontmatter, a missing or invalid date, or an unknown tag, with "Did you mean"), naming the file, in `case`, `notag list` and the dashboard. A broken `person.yaml` or a missing or broken ladder gives a warning for that person only; `case --all`, `notag list` and `export` name each broken `person.yaml` and its problem.
+- Naming a person whose `person.yaml` is broken, or their ID, says the file is broken and what's wrong, instead of "isn't tracked yet". `track` doesn't start a second person with that name unless you add `--id`.
 
 ### Changed
 - New IDs keep letters, marks and digits from any script, so "प्रिया" and "அருண்" can be tracked. IDs are at most 60 characters, cut without separating a letter from its marks. Windows device names (`con`, `nul`, `aux`, `prn`, `com1`–`com9`, `lpt1`–`lpt9`) are refused, as well as empty IDs, `ladders` and `archived`. Existing folders are never renamed, so workspaces from 0.1.x work unchanged.
 - People are found by reading the folders and each `person.yaml`, never by rebuilding the ID from the name. IDs are compared in NFC and ignoring case.
 - Tracking a name that is already tracked is refused, with a hint to add `--id`. Different names that give the same ID get `-2`, `-3`, and so on. An archived person's ID is never reused; the new person gets the next free number and is told why.
 - Name matching ignores case, spacing and punctuation in any script, so "Dr Smith" finds "Dr. Smith" and O'Brien works with either apostrophe. An exact name match wins over a loose one. Only active people are matched, except by `untrack --purge`.
+- `track` refuses a name starting with `id:`, which would be read as an ID.
 - An unknown person is an error in every command, including `notag list` and `export --person`.
 - `untrack --purge` first shows the person's name, ID and number of notes. If another person has the same name, you must type the ID to confirm.
 - `untrack` archives as `<id>-2` (and so on) when `archived/` already has that ID, instead of failing or overwriting.
