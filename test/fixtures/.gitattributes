@@ -1,0 +1,2 @@
+# Fixture files must stay byte-for-byte as 0.1.x wrote them (LF), on every OS.
+* -text

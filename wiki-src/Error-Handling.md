@@ -10,12 +10,14 @@ Ladderline's core promise is "never invent, never lose evidence." The error phil
 - Logging a note for an untracked person refuses, rather than silently creating a phantom person or dropping the note.
 - Generating a case with zero notes in the given cycle refuses, rather than producing an empty but official-looking document.
 - A malformed ladder YAML file points at the specific file/field — never a raw parser stack trace.
+- A note, `person.yaml` or ladder that can't be read gives a ⚠ warning naming the file, and affects only that note or person. One bad file never hides or breaks the others.
 
 **Suggest, don't just reject.**
 - Typos in `--tag`, person names, ladder filenames, or cycle names get a "did you mean" suggestion. This is handled by one shared helper (see below), applied consistently everywhere an identifier is typed — not reimplemented per command.
 
 **Confirm before anything destructive or ambiguous.**
 - `import` prompts explicitly (merge / skip / overwrite) when incoming data overlaps with the existing workspace.
+- A person name that matches more than one tracked person changes nothing and lists each match's name, ID and ladder, so you can pick one with `id:<id>`.
 - Any command that would delete a note or a person asks first. There is no built-in undo in a plain-files tool unless the user is also using git on the workspace, so accidental loss is unusually costly here.
 
 **Unexpected errors are never swallowed.** Only known, anticipated problems (untracked person, invalid tag, empty case) get the friendly ✗/⚠ treatment. A genuine bug still surfaces a real stack trace — hiding it behind a pretty message would mask real problems instead of just handling expected ones.

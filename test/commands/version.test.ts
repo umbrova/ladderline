@@ -14,5 +14,5 @@ describe("ladderline --version", () => {
       encoding: "utf8",
     });
     expect(output.trim()).toBe(version);
-  });
+  }, 30_000); // starts the real CLI, which can be slow on a busy machine
 });

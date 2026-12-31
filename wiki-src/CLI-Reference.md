@@ -45,10 +45,29 @@ ladderline track "John Doe" --ladder senior-to-staff-eng.yaml --as report
 |---|---|---|
 | `--ladder` | any registered ladder filename | yes |
 | `--as` | `report`, `self`, `mentee`, `cross-team`, `peer` | yes |
+| `--id` | the folder name (ID) to use instead of the one made from the name | no |
 
 Tracking yourself for your own promotion case works the same way: `ladderline track "Me" --as self`.
 
-The person's folder name (their ID) is made from the letters `a–z` and digits `0–9` in their name. A name that gives an empty ID (for example one written only in a non-Latin script, like `"प्रिया"`) or the ID `ladders` or `archived` is refused — include a Latin-letter spelling, e.g. `"प्रिया (Priya)"` → `priya/`.
+The person's folder name is their **ID**, and it is printed when you track them. It keeps the letters, marks and digits of any script, lowercased, with everything else turned into `-` (`"Priya Sharma"` → `priya-sharma/`, `"प्रिया"` → `प्रिया/`, `"அருண்"` → `அருண்/`). It is at most 60 characters, cut between letters, never between a letter and its marks. See [[File-and-Folder-Conventions]].
+
+- **Same name twice.** Tracking a name that's already tracked is refused, with a hint to pick an ID: `ladderline track "Priya" --id priya-mobile --ladder ... --as ...`.
+- **Different names, same ID.** If `"Dr. Smith"` and `"Dr Smith"` both give `dr-smith`, the second becomes `dr-smith-2`.
+- **Archived IDs are never reused.** If an archived person already has the ID, the new person gets the next free number (`raj-patel-2`), and a line says so.
+- **Refused IDs:** an empty ID (a name made only of punctuation), `ladders`, `archived`, and Windows device names such as `con`, `nul`, `aux`, `prn`, `com1` or `lpt1`. An `--id` must already be in ID form (for example `priya-mobile`, not `Priya Mobile`).
+
+### Naming a person in other commands
+Every command that takes a person (`note`, `case`, `notag list`, `export --person`, `note-delete`, `untrack`) accepts either their **name** or **`id:<id>`**:
+
+```
+ladderline note --person "Priya" ...
+ladderline note --person "id:priya-mobile" ...
+```
+
+- A name matches ignoring case, spacing and punctuation, so `"dr smith"` finds `"Dr. Smith"` and `O'Brien` works with either apostrophe. An exact name match wins over a loose one.
+- If more than one person matches, nothing changes; the command lists each one's name, ID and ladder, so you can pick one with `id:<id>`.
+- An unknown person is an error in every command.
+- Only active people are matched. Archived people are only found by `untrack --purge`.
 
 ---
 
@@ -63,10 +82,10 @@ ladderline note --person "John Doe" --tag technical-direction \
 
 | Flag | Values | Required |
 |---|---|---|
-| `--person` | a tracked person's name | yes |
+| `--person` | a tracked person's name, or `id:<id>` | yes |
 | `--tag` | a valid tag on that person's ladder | yes, unless `--notag` |
 | `--notag` | flag, no value | required explicitly if no valid `--tag` is given |
-| `--date` | a real date as `YYYY-MM-DD`, defaults to today | no |
+| `--date` | a real date as `YYYY-MM-DD`, defaults to today (the computer's local date) | no |
 
 Refuses to run if the person isn't tracked, if `--tag` doesn't match the person's assigned ladder, or if `--date` isn't a real `YYYY-MM-DD` date (so `2026-02-30` is refused) (see [[Error-Handling]]).
 
@@ -96,6 +115,8 @@ ladderline case "John Doe" --cycle 2026-Q1 --format docx
 
 Refuses to run if there are zero notes for that person in the given cycle.
 
+**Bad notes are warned about, not used.** A note with missing or broken frontmatter, a missing or invalid date, or a tag that isn't on the person's ladder is left out of the case, and a ⚠ line names its file and the problem (with "Did you mean" for a misspelt tag). The other notes are used as normal. The case file is named after the person's ID.
+
 **Never overwrites.** If `cases/2026-Q1/john-doe.docx` already exists (say you've edited it), the new case is saved as `john-doe-2.docx`, then `john-doe-3.docx`, and so on. A `.prompt.txt` always gets the same number as its case. Every path written is printed.
 
 **`--prompt`** generates a sibling `.prompt.txt` file alongside the case (e.g. `john-doe.prompt.txt`) — a ready-made prompt the user can paste into any LLM (Claude, ChatGPT, a local model) to turn the extractive case into polished narrative prose. Ladderline never calls an LLM itself; this keeps the core tool fully deterministic and puts the "invention" step explicitly in the user's hands, outside the tool. The prompt embeds its own guardrails (never invent or embellish beyond what's given, state gaps plainly rather than fabricating strengths, keep dates for traceability).
@@ -110,7 +131,7 @@ ladderline case --all --cycle 2026-Q1
 ladderline case --all --cycle 2026-Q1 --as report
 ladderline case --all --cycle 2026-Q1 --prompt
 ```
-Generates one file per tracked person into `./cases/<cycle>/`, e.g. `./cases/2026-Q1/john-doe.docx`. `--as` filters to a relationship (e.g. only direct reports). `--prompt` generates one `.prompt.txt` per person alongside each case. Anyone with zero notes that cycle is skipped with a warning; the rest still generate. Existing files are never overwritten — see above.
+Generates one file per tracked person into `./cases/<cycle>/`, e.g. `./cases/2026-Q1/john-doe.docx`. `--as` filters to a relationship (e.g. only direct reports). `--prompt` generates one `.prompt.txt` per person alongside each case. Anyone with zero notes that cycle, or whose ladder is missing or broken, is skipped with a warning; the rest still generate. Existing files are never overwritten — see above.
 
 ---
 
@@ -120,6 +141,8 @@ Lists notag entries (notes without a tag) so they can be reviewed and assigned. 
 ```
 ladderline notag list --person "John Doe"
 ```
+
+An unknown `--person` is an error. Notes that can't be read properly (see `case` above) are listed as warnings with their file names.
 
 ---
 
@@ -143,6 +166,8 @@ ladderline export --person "Jan Kowalski"  # just one person
 ladderline export --cycle 2026-Q1          # just one cycle, across everyone
 ladderline export --since 2026-01-01       # everything logged after a date
 ```
+
+An unknown `--person` is an error. A full or one-person export includes every note file, even ones with problems; `--cycle` and `--since` include only notes that can be read.
 
 ---
 
@@ -186,6 +211,21 @@ ladderline untrack "Jan Kowalski" --purge      # permanently deletes everything,
 ```
 
 `--purge` matters for real deletion requests (e.g. GDPR-style) where archiving alone isn't sufficient.
+
+- **Archiving never overwrites.** If `archived/` already has a folder with that ID, the person is archived as `<id>-2` (then `-3`, ...), and the folder used is printed.
+- **Purge shows what it will delete first:** the person's name, ID and number of notes. You then type the name to confirm. If another person (active or archived) has the same name, you must type the ID instead.
+- Purge is the only command that can find archived people: `ladderline untrack "id:archived/raj-patel" --purge`.
+
+---
+
+### `ladderline repair`
+Fixes workspaces where 0.1.x left a person's files in the wrong place. Before 0.1.2, a name with no `a–z` or `0–9` characters (like `"प्रिया"`) got an empty ID, so its `person.yaml` and notes were written straight into the workspace folder. Names that gave `ladders` or `archived` wrote into those folders. Other commands only point to `repair` when they find such files; they never move anything.
+
+```
+ladderline repair
+```
+
+For each leftover it shows the person, the folder it will use (a new ID, never an existing folder), and every note with its date and first line. **Every name with an empty ID shared one location in 0.1.x, so these notes may be about different people.** You choose which notes to move (`1,3-4`, `all` or `none`), then confirm. Chosen notes and `person.yaml` move into the new folder; nothing is overwritten, and the only change inside a moved note is its `person:` field. Notes you don't choose stay where they are.
 
 ---
 

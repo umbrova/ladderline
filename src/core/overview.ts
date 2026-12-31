@@ -1,7 +1,6 @@
-import { loadPerson, isTracked } from "./people.js";
+import { resolvePerson, type Person } from "./people.js";
 import { loadLadder } from "./ladder.js";
-import { listNotes } from "./notes.js";
-import { PersonNotTrackedError } from "./errors.js";
+import { readPersonNotes, type NoteProblem } from "./notes.js";
 
 export interface OverviewSection {
   tagId: string;
@@ -14,22 +13,25 @@ export interface OverviewSection {
 }
 
 export interface PersonOverview {
+  id: string;
   personName: string;
   ladderName: string;
   sections: OverviewSection[];
   totalNotes: number;
+  /** Note files that couldn't be used: left out of the counts, but listed here. */
+  problems: NoteProblem[];
 }
 
 const SNIPPET_LENGTH = 80;
 
-export function buildPersonOverview(workspacePath: string, personName: string): PersonOverview {
-  if (!isTracked(workspacePath, personName)) {
-    throw new PersonNotTrackedError(personName);
-  }
+/** One person's overview (a name or id:<id>). Throws if their ladder is missing or broken. */
+export function buildPersonOverview(workspacePath: string, personRefOrName: string): PersonOverview {
+  return buildOverviewFor(workspacePath, resolvePerson(workspacePath, personRefOrName));
+}
 
-  const person = loadPerson(workspacePath, personName);
-  const ladder = loadLadder(workspacePath, person.ladder);
-  const allNotes = listNotes(workspacePath, personName);
+export function buildOverviewFor(workspacePath: string, person: Person): PersonOverview {
+  const ladder = loadLadder(workspacePath, person.record.ladder);
+  const { notes: allNotes, problems } = readPersonNotes(workspacePath, person);
 
   const sections: OverviewSection[] = ladder.competencies.map((c) => {
     const matching = allNotes
@@ -53,9 +55,11 @@ export function buildPersonOverview(workspacePath: string, personName: string): 
   });
 
   return {
-    personName,
+    id: person.id,
+    personName: person.record.name,
     ladderName: ladder.ladder,
     sections,
     totalNotes: allNotes.filter((n) => n.frontmatter.tag).length,
+    problems,
   };
 }

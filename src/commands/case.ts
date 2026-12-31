@@ -3,11 +3,11 @@ import { join } from "node:path";
 import { findWorkspaceRoot } from "../core/workspace.js";
 import { buildCaseData, formatCaseAsMarkdown, buildPromptText, CaseData } from "../core/case.js";
 import { renderCaseAsDocx } from "../core/case-docx.js";
-import { slugify, listTrackedPeople } from "../core/people.js";
+import { listTrackedPeople, personRef } from "../core/people.js";
 import { listCycles, assertSafeCycleName } from "../core/cycles.js";
 import { isDirectChildFolder } from "../core/safe-path.js";
-import { CycleNotFoundError, EmptyCaseError, InvalidCycleNameError } from "../core/errors.js";
-import { printSuccess, printWarning, printErrorAndSetExitCode } from "./output.js";
+import { CycleNotFoundError, EmptyCaseError, InvalidCycleNameError, LadderlineError } from "../core/errors.js";
+import { printSuccess, printWarning, printErrorAndSetExitCode, printFileWarnings } from "./output.js";
 
 interface CaseOptions {
   cycle: string;
@@ -54,7 +54,8 @@ async function writeCaseFiles(
   prompt?: boolean
 ): Promise<{ casePath: string; promptPath?: string }> {
   mkdirSync(outDir, { recursive: true });
-  const paths = freeCasePaths(outDir, slugify(data.personName), format, prompt);
+  // Named after the person's ID (their folder), so two people called Priya never share a file.
+  const paths = freeCasePaths(outDir, data.personId, format, prompt);
 
   // "wx" fails instead of overwriting, in case a file appeared in the meantime.
   const content = format === "docx" ? await renderCaseAsDocx(data) : formatCaseAsMarkdown(data);
@@ -88,14 +89,19 @@ export async function runCase(personName: string, options: CaseOptions): Promise
 
       for (const person of people) {
         try {
-          const data = buildCaseData(workspace, person.record.name, options.cycle);
+          const data = buildCaseData(workspace, personRef(person), options.cycle);
+          printFileWarnings(data.warnings);
           const { casePath, promptPath } = await writeCaseFiles(data, outDir, format, options.prompt);
           printSuccess(`${person.record.name}: ${casePath}`);
           if (promptPath) printSuccess(`${person.record.name} (prompt): ${promptPath}`);
           generated++;
         } catch (err) {
           if (err instanceof EmptyCaseError) {
+            printFileWarnings(err.warnings);
             printWarning(`Skipped ${person.record.name}: no notes in ${options.cycle}`);
+          } else if (err instanceof LadderlineError) {
+            // A missing or broken ladder affects this person only; the rest still generate.
+            printWarning(`Skipped ${person.record.name} (ID: ${person.id}): ${err.message}`);
           } else {
             throw err;
           }
@@ -105,7 +111,14 @@ export async function runCase(personName: string, options: CaseOptions): Promise
       return;
     }
 
-    const data = buildCaseData(workspace, personName, options.cycle);
+    let data: CaseData;
+    try {
+      data = buildCaseData(workspace, personName, options.cycle);
+    } catch (err) {
+      if (err instanceof EmptyCaseError) printFileWarnings(err.warnings);
+      throw err;
+    }
+    printFileWarnings(data.warnings);
     const outDir = caseOutputDir(options.cycle);
     const { casePath, promptPath } = await writeCaseFiles(data, outDir, format, options.prompt);
     printSuccess(`Case written: ${casePath}`);

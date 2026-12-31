@@ -8,6 +8,24 @@ function esc(value) {
   }[ch]));
 }
 
+// One problem with a file: "⚠ sarah-chen/x.md has an unknown tag …" and its suggestion.
+function problemHtml(p) {
+  const where = p.file ? `<code>${esc(p.file)}</code> ` : "";
+  const hint = p.suggestion ? `<span class="problem-hint">${esc(p.suggestion)}</span>` : "";
+  return `<div class="problem">⚠ ${where}${esc(p.message)} ${hint}</div>`;
+}
+
+// Workspace warnings (0.1.x leftovers, broken person.yaml or ladder, bad notes),
+// shown in a banner under the top bar. Nothing here stops the dashboard working.
+function renderWarnings(warnings) {
+  const box = document.getElementById("warnings");
+  if (!warnings || warnings.length === 0) {
+    box.innerHTML = "";
+    return;
+  }
+  box.innerHTML = `<div class="warnings"><strong>${esc(warnings.length)} thing${warnings.length === 1 ? "" : "s"} to check</strong>${warnings.map(problemHtml).join("")}</div>`;
+}
+
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
@@ -23,7 +41,8 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
 
 async function loadPeople() {
   const res = await fetch("/api/people");
-  const people = await res.json();
+  const { people, warnings } = await res.json();
+  renderWarnings(warnings);
   const list = document.getElementById("person-list");
   const main = document.getElementById("main");
 
@@ -43,32 +62,33 @@ async function loadPeople() {
   }
 
   list.innerHTML = people.map(p =>
-    `<div class="person-item" data-slug="${esc(p.slug)}">
-       <p class="person-name">${esc(p.name)}</p>
-       <p class="person-relationship">${esc(p.as)}</p>
+    `<div class="person-item" data-id="${esc(p.id)}">
+       <p class="person-name">${esc(p.label)}</p>
+       <p class="person-relationship">${esc(p.as)}${p.problem ? " · ⚠ ladder problem" : ""}</p>
      </div>`
   ).join("");
 
   list.querySelectorAll(".person-item").forEach(el => {
-    el.addEventListener("click", () => selectPerson(el.dataset.slug));
+    el.addEventListener("click", () => selectPerson(el.dataset.id));
   });
 
-  selectPerson(people[0].slug);
+  selectPerson(people[0].id);
 }
 
 let latestPersonRequest = null;
 
-async function selectPerson(slug) {
-  latestPersonRequest = slug;
+// id is the person's ID (their folder name), never rebuilt from their name.
+async function selectPerson(id) {
+  latestPersonRequest = id;
 
   document.querySelectorAll(".person-item").forEach(el => {
-    el.classList.toggle("active", el.dataset.slug === slug);
+    el.classList.toggle("active", el.dataset.id === id);
   });
 
-  const res = await fetch(`/api/people/${encodeURIComponent(slug)}/overview`);
+  const res = await fetch(`/api/people/${encodeURIComponent(id)}/overview`);
   const data = await res.json();
 
-  if (latestPersonRequest !== slug) return;
+  if (latestPersonRequest !== id) return;
 
   const main = document.getElementById("main");
 
@@ -92,10 +112,11 @@ async function selectPerson(slug) {
 
   main.innerHTML = `
     <div class="main-header">
-      <h2>${esc(data.personName)}</h2>
+      <h2>${esc(data.label ?? data.personName)}</h2>
       <span class="ladder-name">${esc(data.ladderName)}</span>
     </div>
-    <p class="subtitle">${esc(data.totalNotes)} note${data.totalNotes === 1 ? "" : "s"} logged, all time</p>
+    <p class="subtitle">${esc(data.totalNotes)} note${data.totalNotes === 1 ? "" : "s"} logged, all time · ID: ${esc(data.id)}</p>
+    ${(data.problems ?? []).length ? `<div class="person-problems">${data.problems.map(problemHtml).join("")}</div>` : ""}
     ${rows}
   `;
 }
@@ -112,13 +133,16 @@ async function loadTeamGrid() {
 
   const header = `<tr><th>Person</th>${data.tags.map(t => `<th>${esc(t.name)}</th>`).join("")}</tr>`;
   const rows = data.rows.map(row => {
+    if (row.problem) {
+      return `<tr><td>${esc(row.label)}</td><td class="cell-problem" colspan="${esc(Math.max(1, data.tags.length))}">⚠ ${esc(row.problem)}</td></tr>`;
+    }
     const cells = data.tags.map(t => {
       const cell = row.cells[t.id];
       if (cell === null) return `<td class="cell-na">—</td>`;
       const zero = cell.noteCount === 0;
       return `<td><span class="cell-count ${zero ? "zero" : ""}">${esc(cell.noteCount)}</span>${cell.lastDate ? ` <span class="last-date">(${esc(cell.lastDate)})</span>` : ""}</td>`;
     }).join("");
-    return `<tr><td>${esc(row.name)}</td>${cells}</tr>`;
+    return `<tr><td>${esc(row.label)}</td>${cells}</tr>`;
   }).join("");
 
   panel.innerHTML = `<table class="grid">${header}${rows}</table>`;
@@ -129,7 +153,7 @@ let notesTotalCount = null;
 
 async function loadNotes(filters = {}) {
   if (!notesPeopleCache) {
-    notesPeopleCache = await (await fetch("/api/people")).json();
+    notesPeopleCache = (await (await fetch("/api/people")).json()).people;
   }
   if (notesTotalCount === null) {
     const allNotes = await (await fetch("/api/notes")).json();
@@ -147,15 +171,30 @@ async function loadNotes(filters = {}) {
   } else if (notes.length === 0) {
     rows = '<div class="empty-state-wrap"><div class="empty-state">No notes match this filter.</div></div>';
   } else {
-    rows = notes.map((n, i) => `
-        <div class="note-row" data-idx="${i}">
+    rows = notes.map((n, i) => n.problem ? `
+        <div class="note-row problem expanded" data-idx="${i}">
           <div class="note-row-summary">
-            <span><strong>${esc(n.date)}</strong> — ${esc(n.personName)} — ${esc(n.tag ?? "(notag)")}</span>
+            <span><strong>⚠ ${esc(n.file)}</strong> — ${esc(n.personLabel)} — ${esc(n.problem.message)}</span>
             <span class="note-row-chevron">▾</span>
           </div>
           <div class="note-row-raw">
             <div class="meta-grid">
-              <div class="meta-item"><span class="meta-label">Person</span><span class="meta-value">${esc(n.personName)}</span></div>
+              <div class="meta-item"><span class="meta-label">File</span><span class="meta-value">${esc(n.file)}</span></div>
+              <div class="meta-item"><span class="meta-label">Problem</span><span class="meta-value">${esc(n.problem.message)}</span></div>
+              ${n.problem.suggestion ? `<div class="meta-item"><span class="meta-label">Fix</span><span class="meta-value">${esc(n.problem.suggestion)}</span></div>` : ""}
+            </div>
+            <p class="problem-hint">Left out of cases and counts until it's fixed.</p>
+            <div class="note-body">${esc(n.body)}</div>
+          </div>
+        </div>` : `
+        <div class="note-row" data-idx="${i}">
+          <div class="note-row-summary">
+            <span><strong>${esc(n.date)}</strong> — ${esc(n.personLabel)} — ${esc(n.tag ?? "(notag)")}</span>
+            <span class="note-row-chevron">▾</span>
+          </div>
+          <div class="note-row-raw">
+            <div class="meta-grid">
+              <div class="meta-item"><span class="meta-label">Person</span><span class="meta-value">${esc(n.personLabel)} · ID: ${esc(n.personId)}</span></div>
               <div class="meta-item"><span class="meta-label">Filename</span><span class="meta-value">${esc(n.filename)}</span></div>
               <div class="meta-item"><span class="meta-label">Tag</span><span class="meta-value">${esc(n.tag ?? "(none)")}</span></div>
               <div class="meta-item"><span class="meta-label">Cycle</span><span class="meta-value">${esc(n.cycle ?? "(none)")}</span></div>
@@ -166,7 +205,7 @@ async function loadNotes(filters = {}) {
   }
 
   const personOptions = notesPeopleCache.map(p =>
-    `<option value="${esc(p.name)}" ${filters.person === p.name ? "selected" : ""}>${esc(p.name)}</option>`
+    `<option value="${esc(p.id)}" ${filters.person === p.id ? "selected" : ""}>${esc(p.label)}</option>`
   ).join("");
 
   const noNotesAtAll = notesTotalCount === 0 ? "disabled" : "";
@@ -212,7 +251,7 @@ async function loadInsights() {
     ? '<p style="font-size:12px;color:var(--muted);">Nothing is stale — nice.</p>'
     : data.goingStale.slice(0, 10).map(s => `
         <div class="stale-row">
-          <span>${esc(s.personName)} — ${esc(s.tagName)}</span>
+          <span>${esc(s.personLabel ?? s.personName)} — ${esc(s.tagName)}</span>
           <span class="warn">${s.daysSinceLastNote === null ? "no notes yet" : `no notes in ${esc(s.daysSinceLastNote)} days`}</span>
         </div>`).join("");
 

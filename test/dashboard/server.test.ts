@@ -38,12 +38,15 @@ describe("dashboard server (real HTTP requests, not mocked)", () => {
     const res = await fetch(`${baseUrl}/api/people`);
     const body = await res.json();
     expect(res.status).toBe(200);
-    expect(body).toEqual([
-      { slug: "sarah-chen", name: "Sarah Chen", ladder: "generic-ic-ladder.yaml", as: "report" },
-    ]);
+    expect(body).toEqual({
+      people: [
+        { id: "sarah-chen", name: "Sarah Chen", label: "Sarah Chen", ladder: "generic-ic-ladder.yaml", as: "report" },
+      ],
+      warnings: [],
+    });
   });
 
-  it("GET /api/people/:slug/overview returns the right shape", async () => {
+  it("GET /api/people/:id/overview returns the right shape", async () => {
     const res = await fetch(`${baseUrl}/api/people/sarah-chen/overview`);
     const body = await res.json();
     expect(res.status).toBe(200);
@@ -52,7 +55,7 @@ describe("dashboard server (real HTTP requests, not mocked)", () => {
     expect(reliability.noteCount).toBe(1);
   });
 
-  it("returns 404 for an unknown person slug", async () => {
+  it("returns 404 for an unknown person ID", async () => {
     const res = await fetch(`${baseUrl}/api/people/nobody/overview`);
     expect(res.status).toBe(404);
   });

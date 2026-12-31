@@ -60,8 +60,55 @@ export class LadderNotFoundError extends LadderlineError {
 }
 
 export class PersonAlreadyTrackedError extends LadderlineError {
-  constructor(name: string) {
-    super(`"${name}" is already tracked.`, `Nothing was changed.`);
+  constructor(name: string, existingId: string, exampleId: string) {
+    super(
+      `"${name}" is already tracked (ID: ${existingId}). If this is a different person with the same name, add --id.`,
+      `Nothing was changed. For example: ladderline track "${name}" --id ${exampleId} --ladder <file> --as <relationship>`
+    );
+  }
+}
+
+/** One line per person, for messages that list several: name, ID and ladder. */
+export function describePeople(people: Array<{ id: string; archived?: boolean; record: { name: string; ladder: string } }>): string {
+  return people
+    .map((p) => `  - ${p.record.name} — ID: ${p.archived ? `archived/${p.id}` : p.id} — ladder: ${p.record.ladder}${p.archived ? " (archived)" : ""}`)
+    .join("\n");
+}
+
+export class AmbiguousPersonError extends LadderlineError {
+  constructor(ref: string, people: Array<{ id: string; archived?: boolean; record: { name: string; ladder: string } }>) {
+    const example = people[people.length - 1];
+    super(
+      `"${ref}" matches ${people.length} people, so nothing was changed:\n${describePeople(people)}`,
+      `Pick one by ID, for example: --person "id:${example.archived ? `archived/${example.id}` : example.id}"`
+    );
+  }
+}
+
+export class InvalidPersonIdError extends LadderlineError {
+  constructor(id: string, suggested: string) {
+    super(
+      `"${id}" isn't a valid ID: an ID is lowercase letters, marks and digits (any script) joined by single dashes, at most 60 characters.`,
+      suggested ? `Nothing was changed. Try: --id ${suggested}` : `Nothing was changed.`
+    );
+  }
+}
+
+export class ReservedPersonIdError extends LadderlineError {
+  constructor(id: string) {
+    super(
+      `"${id}" can't be used as an ID: it's reserved (Ladderline's own folders, and names Windows can't use for a folder).`,
+      `Nothing was changed. Choose another --id.`
+    );
+  }
+}
+
+export class PersonIdTakenError extends LadderlineError {
+  constructor(id: string, takenBy: { name: string; archived: boolean }) {
+    super(
+      `The ID "${id}" is already used by ${takenBy.archived ? "an archived person, " : ""}"${takenBy.name}".`,
+      `Nothing was changed. IDs are never reused, so choose another --id.`
+    );
   }
 }
 
@@ -116,11 +163,14 @@ export function findClosestMatch(input: string, options: string[]): string | und
 }
 
 export class PersonNotTrackedError extends LadderlineError {
-  constructor(name: string) {
-    super(
-      `"${name}" isn't tracked yet.`,
-      `Run: ladderline track "${name}" --ladder <file> --as <report|self|mentee|cross-team|peer>`
-    );
+  constructor(name: string, extra: { closest?: string; hint?: string } = {}) {
+    const isId = name.startsWith("id:");
+    const base = extra.closest
+      ? `Did you mean: ${extra.closest}?`
+      : isId
+        ? `Run: ladderline track "<name>" --ladder <file> --as <relationship>`
+        : `Run: ladderline track "${name}" --ladder <file> --as <report|self|mentee|cross-team|peer>`;
+    super(`"${name}" isn't tracked${isId ? "" : " yet"}.`, extra.hint ? `${base}\n  ${extra.hint}` : base);
   }
 }
 
@@ -169,7 +219,12 @@ export class CycleNotFoundError extends LadderlineError {
 }
 
 export class EmptyCaseError extends LadderlineError {
-  constructor(personName: string, cycleName: string) {
+  constructor(
+    personName: string,
+    cycleName: string,
+    /** Notes that couldn't be used, so the command can still show why. */
+    public warnings: Array<{ file: string; message: string; suggestion?: string }> = []
+  ) {
     super(
       `No notes found for "${personName}" in cycle "${cycleName}".`,
       `Nothing to build a case from yet.`
@@ -205,11 +260,11 @@ export class InvalidPersonNameError extends LadderlineError {
   constructor(name: string, slug: string) {
     super(
       slug === ""
-        ? `Can't track "${name}": a person's ID becomes their folder name, and this name gives an empty ID (only the letters a–z and digits 0–9 are kept).`
-        : `Can't track "${name}": its ID "${slug}" is a folder name reserved for Ladderline itself.`,
+        ? `Can't track "${name}": a person's ID becomes their folder name, and this name gives an empty ID (it has no letters or digits).`
+        : `Can't track "${name}": its ID "${slug}" is a reserved folder name (Ladderline's own folders, and names Windows can't use for a folder).`,
       slug === ""
-        ? `Nothing was changed. Include a Latin-letter spelling in the name, for example "प्रिया (Priya)" — the ID is then made from that part.`
-        : `Nothing was changed. Add a surname or initial, for example: ladderline track "${name} K." …`
+        ? `Nothing was changed. A name needs at least one letter or digit, in any script.`
+        : `Nothing was changed. Add a surname or initial, for example: ladderline track "${name} K." …, or choose an --id.`
     );
   }
 }

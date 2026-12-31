@@ -1,7 +1,9 @@
-import { listTrackedPeople } from "./people.js";
-import { buildPersonOverview } from "./overview.js";
+import { listTrackedPeople, personLabels } from "./people.js";
+import { buildOverviewFor, type PersonOverview } from "./overview.js";
 import { listCycles } from "./cycles.js";
-import { listAllNotes } from "./notes.js";
+import { readPersonNotes } from "./notes.js";
+import { localToday, daysBetweenDates } from "./dates.js";
+import { LadderlineError } from "./errors.js";
 
 const STALE_THRESHOLD_DAYS = 30;
 
@@ -12,7 +14,10 @@ export interface CoverageInsight {
 }
 
 export interface StaleEntry {
+  personId: string;
   personName: string;
+  /** The name, plus the ID when another person has the same name. */
+  personLabel: string;
   tagName: string;
   lastDate?: string;
   daysSinceLastNote: number | null;
@@ -36,10 +41,9 @@ export interface Insights {
   cycleReadiness: CycleReadiness[];
 }
 
+/** Whole days from a note's date to today, where today is the local date on this computer. */
 function daysBetween(dateStr: string, asOf: Date): number {
-  const then = new Date(dateStr + "T00:00:00Z").getTime();
-  const now = asOf.getTime();
-  return Math.floor((now - then) / (1000 * 60 * 60 * 24));
+  return daysBetweenDates(dateStr, localToday(asOf));
 }
 
 function weekStartOf(dateStr: string): string {
@@ -51,8 +55,19 @@ function weekStartOf(dateStr: string): string {
 }
 
 export function buildInsights(workspacePath: string, asOf: Date = new Date()): Insights {
-  const people = listTrackedPeople(workspacePath);
-  const overviews = people.map((p) => buildPersonOverview(workspacePath, p.record.name));
+  // People whose ladder can't be loaded are left out here; they're reported as
+  // warnings for that person (see listPeople), never breaking anyone else.
+  const everyone = listTrackedPeople(workspacePath);
+  const labels = personLabels(everyone);
+  const usable: Array<{ person: (typeof everyone)[number]; overview: PersonOverview }> = [];
+  for (const person of everyone) {
+    try {
+      usable.push({ person, overview: buildOverviewFor(workspacePath, person) });
+    } catch (err) {
+      if (!(err instanceof LadderlineError)) throw err;
+    }
+  }
+  const overviews = usable.map((u) => u.overview);
 
   let total = 0;
   let withEvidence = 0;
@@ -70,20 +85,22 @@ export function buildInsights(workspacePath: string, asOf: Date = new Date()): I
 
   const goingStale: StaleEntry[] = [];
   for (const overview of overviews) {
+    const who = { personId: overview.id, personName: overview.personName, personLabel: labels.get(overview.id) ?? overview.personName };
     for (const section of overview.sections) {
       if (!section.lastDate) {
-        goingStale.push({ personName: overview.personName, tagName: section.tagName, daysSinceLastNote: null });
+        goingStale.push({ ...who, tagName: section.tagName, daysSinceLastNote: null });
         continue;
       }
       const days = daysBetween(section.lastDate, asOf);
       if (days >= STALE_THRESHOLD_DAYS) {
-        goingStale.push({ personName: overview.personName, tagName: section.tagName, lastDate: section.lastDate, daysSinceLastNote: days });
+        goingStale.push({ ...who, tagName: section.tagName, lastDate: section.lastDate, daysSinceLastNote: days });
       }
     }
   }
   goingStale.sort((a, b) => (b.daysSinceLastNote ?? Infinity) - (a.daysSinceLastNote ?? Infinity));
 
-  const allNotes = listAllNotes(workspacePath, {});
+  const notesById = new Map(usable.map(({ person }) => [person.id, readPersonNotes(workspacePath, person).notes]));
+  const allNotes = [...notesById.values()].flat();
   const buckets = new Map<string, number>();
   for (const note of allNotes) {
     const week = weekStartOf(note.frontmatter.date);
@@ -96,14 +113,13 @@ export function buildInsights(workspacePath: string, asOf: Date = new Date()): I
   const cycles = listCycles(workspacePath);
   const cycleReadiness: CycleReadiness[] = cycles.map((cycle) => {
     let readyCount = 0;
-    for (const person of people) {
-      const cycleNotes = listAllNotes(workspacePath, { person: person.record.name, cycle: cycle.name });
-      const overview = overviews.find((o) => o.personName === person.record.name)!;
+    for (const { person, overview } of usable) {
+      const cycleNotes = (notesById.get(person.id) ?? []).filter((n) => n.frontmatter.cycle === cycle.name);
       const coveredTags = new Set(cycleNotes.map((n) => n.frontmatter.tag).filter(Boolean));
       const allCovered = overview.sections.every((s) => coveredTags.has(s.tagId));
       if (allCovered) readyCount++;
     }
-    return { cycleName: cycle.name, readyCount, totalPeople: people.length };
+    return { cycleName: cycle.name, readyCount, totalPeople: usable.length };
   });
 
   return { coverage, goingStale, cadence, cycleReadiness };
@@ -113,7 +129,7 @@ export function buildStalenessNudgeText(workspacePath: string, asOf: Date = new 
   const { goingStale } = buildInsights(workspacePath, asOf);
   if (goingStale.length === 0) return null;
 
-  const uniqueNames = Array.from(new Set(goingStale.map((s) => s.personName)));
+  const uniqueNames = Array.from(new Map(goingStale.map((s) => [s.personId, s.personLabel])).values());
   const verb = uniqueNames.length === 1 ? "has" : "have";
   const noun = uniqueNames.length === 1 ? "person" : "people";
   return `${uniqueNames.length} ${noun} ${verb} gaps in their evidence (stale or missing 30+ days): ${uniqueNames.join(", ")}`;

@@ -120,3 +120,13 @@ table.grid tbody tr:nth-child(even) { background: #fbf8f2; }
   cursor: pointer;
   line-height: 1;
 }
+
+/* Warnings: bad notes, broken person.yaml or ladder, 0.1.x leftovers. Never blocking. */
+.warnings { margin: 12px 20px 0; padding: 10px 12px; border: 1px solid var(--danger-text); border-radius: 8px; background: var(--danger-bg); color: var(--danger-text); font-size: 12px; }
+.warnings strong { display: block; margin-bottom: 4px; }
+.problem { margin: 2px 0; }
+.problem code { font-size: 11px; }
+.problem-hint { color: var(--muted); }
+.person-problems { margin: 8px 0 12px; padding: 8px 10px; border-radius: 8px; background: var(--danger-bg); color: var(--danger-text); font-size: 12px; }
+.note-row.problem, .note-row.problem.expanded { background: var(--danger-bg); border-color: var(--danger-text); }
+.cell-problem { color: var(--danger-text); font-size: 12px; }

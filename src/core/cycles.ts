@@ -1,10 +1,11 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { load as parseYaml, dump as dumpYaml } from "js-yaml";
+import { dump as dumpYaml } from "js-yaml";
 import { CycleAlreadyExistsError, InvalidDateRangeError, CycleNotFoundError, InvalidCycleNameError } from "./errors.js";
-import { listTrackedPeople } from "./people.js";
+import { listTrackedPeople, personRef } from "./people.js";
 import { listNotes } from "./notes.js";
 import { assertValidDate } from "./dates.js";
+import { readYamlFile } from "./text.js";
 
 export interface CycleRecord {
   name: string;
@@ -23,8 +24,8 @@ function cyclesPath(workspacePath: string): string {
 export function listCycles(workspacePath: string): CycleRecord[] {
   const path = cyclesPath(workspacePath);
   if (!existsSync(path)) return [];
-  const data = parseYaml(readFileSync(path, "utf-8")) as CyclesFile;
-  return data.cycles ?? [];
+  const data = readYamlFile(path) as CyclesFile | null;
+  return data?.cycles ?? [];
 }
 
 /**
@@ -71,7 +72,7 @@ export function removeCycle(workspacePath: string, name: string): { warning?: st
 
   let referencingCount = 0;
   for (const person of listTrackedPeople(workspacePath)) {
-    referencingCount += listNotes(workspacePath, person.record.name).filter(
+    referencingCount += listNotes(workspacePath, personRef(person)).filter(
       (n) => n.frontmatter.cycle === name
     ).length;
   }

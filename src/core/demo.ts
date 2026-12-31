@@ -1,11 +1,11 @@
 import { trackPerson } from "./people.js";
 import { addCycle } from "./cycles.js";
 import { addNote } from "./notes.js";
+import { addDays, localToday } from "./dates.js";
 
+/** A date `offset` days from today, where today is the local date on this computer. */
 function daysFromToday(offset: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return d.toISOString().slice(0, 10);
+  return addDays(localToday(), offset);
 }
 
 export function seedDemoData(workspacePath: string): void {

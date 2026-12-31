@@ -27,6 +27,14 @@ export function printWarning(message: string): void {
   console.warn(chalk.yellow("⚠") + " " + message);
 }
 
+/** One ⚠ line per file that couldn't be used, naming the file, with its suggestion underneath. */
+export function printFileWarnings(warnings: Array<{ file: string; message: string; suggestion?: string }>): void {
+  for (const w of warnings) {
+    printWarning(w.file ? `${w.file} ${w.message}` : w.message);
+    if (w.suggestion) console.warn("  " + w.suggestion.replace(/\n/g, "\n  "));
+  }
+}
+
 export function printErrorAndSetExitCode(err: unknown): void {
   if (err instanceof LadderlineError) {
     console.error(chalk.red("✗") + " " + err.message);

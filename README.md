@@ -68,8 +68,9 @@ Track anyone with `--as report | self | mentee | cross-team | peer` — the mech
 | `ladderline ladder list` | Show ladders registered in this workspace |
 | `ladderline ladder add <file>` | Register a ladder file |
 | `ladderline ladder remove <file> [--force]` | Remove a registered ladder |
-| `ladderline track <name> --ladder <file> --as <relationship>` | Start tracking a person |
-| `ladderline untrack <name> [--purge]` | Stop tracking (archives by default; `--purge` permanently deletes, asks you to type the name to confirm) |
+| `ladderline track <name> --ladder <file> --as <relationship> [--id <id>]` | Start tracking a person; `--id` picks the folder name, e.g. for a second person with the same name |
+| `ladderline untrack <name> [--purge]` | Stop tracking (archives by default; `--purge` permanently deletes, asks you to type the name, or the ID if the name is shared, to confirm) |
+| `ladderline repair` | Move files that 0.1.x left in the workspace root, `ladders/` or `archived/` into a folder of their own; you choose which notes |
 | `ladderline note <text> --person <name> [--tag <id> \| --notag] [--date <date>]` | Log a single evidence note |
 | `ladderline note-delete --person <name> --date <date> [--tag <id> \| --notag] [--filename <name>]` | Delete a single note (always asks to confirm) |
 | `ladderline cycle add <name> --start <date> --end <date>` | Define a review period |
@@ -80,6 +81,8 @@ Track anyone with `--as report | self | mentee | cross-team | peer` — the mech
 | `ladderline export [--person <name>] [--cycle <name>] [--since <date>]` | Zip the workspace, or a filtered slice of it |
 | `ladderline import <file.zip> [--force]` | Restore or merge a workspace from an export |
 | `ladderline dashboard [--port <port>]` | Launch the local web dashboard |
+
+Wherever a command takes a person, you can give their name or `id:<id>` (their folder name), for example `--person "id:priya-mobile"`. If a name matches more than one person, the command changes nothing and lists them.
 
 Every command supports `--help`. Full details, file formats, and conventions live in the [wiki](../../wiki).
 
