@@ -17,7 +17,7 @@ describe("dashboard server (real HTTP requests, not mocked)", () => {
   beforeAll(async () => {
     testDir = mkdtempSync(join(tmpdir(), "ladderline-test-"));
     workspace = createWorkspace(testDir);
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "reliability", date: "2026-02-10", text: "Owns the notifications service" });
 
     const app = createDashboardServer(workspace);
@@ -40,9 +40,10 @@ describe("dashboard server (real HTTP requests, not mocked)", () => {
     expect(res.status).toBe(200);
     expect(body).toEqual({
       people: [
-        { id: "sarah-chen", name: "Sarah Chen", label: "Sarah Chen", ladder: "generic-ic-ladder.yaml", as: "report" },
+        { id: "sarah-chen", name: "Sarah Chen", label: "Sarah Chen", ladder: "engineering-ladder.yaml", as: "report" },
       ],
       warnings: [],
+      ladderHint: { value: "<file>", tip: "See your ladders: ladderline ladder list" },
     });
   });
 

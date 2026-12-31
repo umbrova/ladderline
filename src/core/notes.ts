@@ -3,7 +3,7 @@ import { basename, join } from "node:path";
 import { load as parseYaml, dump as dumpYaml } from "js-yaml";
 import { resolvePerson, listTrackedPeople, personLabels, personRef, type Person } from "./people.js";
 import { loadLadder, getValidTags } from "./ladder.js";
-import { findCycleForDate } from "./cycles.js";
+import { cycleMatcher, findCycleForDate } from "./cycles.js";
 import { assertValidDate, isValidDate, localToday } from "./dates.js";
 import { normalizeText, firstLineOf } from "./text.js";
 import {
@@ -41,7 +41,7 @@ export interface NoteProblem {
   personId: string;
   personName: string;
   filename: string;
-  /** Path inside the workspace, like sarah-chen/2026-02-10-reliability.md. */
+  /** Path inside the workspace, like sarah-chen/2026-02-10-ownership.md. */
   file: string;
   message: string;
   suggestion?: string;
@@ -213,6 +213,7 @@ export function listAllNotes(
   const labels = personLabels(everyone);
   const targets = filters.person ? [resolvePerson(workspacePath, filters.person)] : everyone;
 
+  const inCycle = filters.cycle ? cycleMatcher(workspacePath, filters.cycle) : undefined;
   const notes: ListedNote[] = [];
   const bad: ListedNote[] = [];
   for (const person of targets) {
@@ -220,7 +221,7 @@ export function listAllNotes(
     const { notes: personNotes, problems } = readPersonNotes(workspacePath, person);
     for (const note of personNotes) {
       if (filters.tag && note.frontmatter.tag !== filters.tag) continue;
-      if (filters.cycle && note.frontmatter.cycle !== filters.cycle) continue;
+      if (inCycle && !inCycle(note.frontmatter)) continue;
       if (filters.notagOnly && note.frontmatter.tag) continue;
       notes.push({ ...base, ...note, file: `${person.id}/${note.filename}` });
     }

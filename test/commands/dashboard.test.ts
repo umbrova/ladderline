@@ -7,6 +7,9 @@ import type { Server } from "node:http";
 import { createWorkspace } from "../../src/core/workspace.js";
 import { runDashboard } from "../../src/commands/dashboard.js";
 
+// Loaded on demand by the command. Loading it here keeps a slow first load out of the test's own time limit.
+beforeAll(async () => void (await import("../../src/dashboard/server.js")), 60_000);
+
 describe("ladderline dashboard command", () => {
   let testDir: string;
   let originalCwd: string;
@@ -28,7 +31,7 @@ describe("ladderline dashboard command", () => {
   it("listens on 127.0.0.1 only and prints that address", async () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
 
-    server = runDashboard({ port: "0" });
+    server = await runDashboard({ port: "0" });
     expect(server).toBeDefined();
     if (!server!.listening) await new Promise((resolve) => server!.once("listening", resolve));
 

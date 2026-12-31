@@ -24,7 +24,7 @@ describe("buildInsights", () => {
   });
 
   it("computes coverage as evidence-having sections / total sections", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "reliability", date: "2026-02-15", text: "..." });
 
     const insights = buildInsights(workspace, FIXED_NOW);
@@ -34,14 +34,14 @@ describe("buildInsights", () => {
   });
 
   it("flags a tag with no notes at all as going stale, with daysSinceLastNote null", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     const insights = buildInsights(workspace, FIXED_NOW);
     const entry = insights.goingStale.find((s) => s.tagName === "Mentorship")!;
     expect(entry.daysSinceLastNote).toBeNull();
   });
 
   it("flags a tag as stale once its most recent note passes the threshold, using a fixed clock", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "reliability", date: "2026-01-01", text: "old" });
     addNote(workspace, "Sarah Chen", { tag: "mentorship", date: "2026-02-25", text: "recent" });
 
@@ -52,7 +52,7 @@ describe("buildInsights", () => {
   });
 
   it("buckets notes into weekly cadence counts", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "reliability", date: "2026-02-02", text: "a" });
     addNote(workspace, "Sarah Chen", { tag: "mentorship", date: "2026-02-04", text: "b" });
 
@@ -63,8 +63,8 @@ describe("buildInsights", () => {
 
   it("computes cycle readiness — only counts a person ready if every competency is covered within that cycle", () => {
     addCycle(workspace, "2026-Q1", "2026-01-01", "2026-03-31");
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
-    trackPerson(workspace, "Raj Patel", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Raj Patel", { ladder: "engineering-ladder.yaml", as: "report" });
 
     addNote(workspace, "Sarah Chen", { tag: "technical-execution", date: "2026-01-05", text: "a" });
     addNote(workspace, "Sarah Chen", { tag: "technical-direction", date: "2026-01-10", text: "b" });
@@ -92,7 +92,7 @@ describe("buildStalenessNudgeText", () => {
   });
 
   it("returns null when nothing is stale", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "technical-execution", date: "2026-02-28", text: "a" });
     addNote(workspace, "Sarah Chen", { tag: "technical-direction", date: "2026-02-28", text: "b" });
     addNote(workspace, "Sarah Chen", { tag: "mentorship", date: "2026-02-28", text: "c" });
@@ -102,15 +102,15 @@ describe("buildStalenessNudgeText", () => {
   });
 
   it("names the person when something is stale", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     const text = buildStalenessNudgeText(workspace, FIXED_NOW);
     expect(text).toContain("Sarah Chen");
     expect(text).toContain("1 person");
   });
 
   it("uses plural wording for more than one person", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
-    trackPerson(workspace, "Raj Patel", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Raj Patel", { ladder: "engineering-ladder.yaml", as: "report" });
     const text = buildStalenessNudgeText(workspace, FIXED_NOW);
     expect(text).toContain("2 people");
     expect(text).toContain("Sarah Chen");

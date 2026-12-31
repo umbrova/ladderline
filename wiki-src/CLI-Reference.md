@@ -1,13 +1,13 @@
 # CLI Reference
 
-All commands are additive-only by default — nothing overwrites or deletes silently. Any destructive or ambiguous action (deleting a note/person, importing overlapping data) requires explicit confirmation. See [[Error-Handling]] for the full philosophy.
+All commands are additive-only by default — nothing overwrites or deletes silently. Deleting a note or a person asks you to confirm, and `import` keeps your files unless you add `--force`. See [[Error-Handling]] for the full philosophy.
 
 Every command supports `--help`. `ladderline help` with no arguments lists everything below.
 
 ---
 
 ### `ladderline init`
-Creates the `./ladderline/` workspace in the current directory and prompts for a starter ladder.
+Creates the `./ladderline/` workspace in the current directory, with two starter ladders: `any-role-ladder.yaml`, which works for any department, and `engineering-ladder.yaml`, an example for one.
 
 ```
 ladderline init
@@ -38,12 +38,12 @@ ladderline ladder add company-ladder.yaml
 Starts tracking a person — creates their folder and records which ladder applies and their relationship to the manager.
 
 ```
-ladderline track "John Doe" --ladder senior-to-staff-eng.yaml --as report
+ladderline track "John Doe" --ladder any-role-ladder.yaml --as report
 ```
 
 | Flag | Values | Required |
 |---|---|---|
-| `--ladder` | any registered ladder filename | yes |
+| `--ladder` | the name of a ladder file directly inside `ladders/` (see `ladder list`) | yes |
 | `--as` | `report`, `self`, `mentee`, `cross-team`, `peer` | yes |
 | `--id` | the folder name (ID) to use instead of the one made from the name | no |
 
@@ -77,9 +77,9 @@ ladderline note --person "id:priya-mobile" ...
 Logs a single evidence entry against a person.
 
 ```
-ladderline note --person "John Doe" --tag technical-direction \
+ladderline note --person "John Doe" --tag working-with-others \
   --date 2026-02-10 \
-  "Pushed back on the caching design in the payments migration doc..."
+  "Got sales and finance to agree on one refund process"
 ```
 
 | Flag | Values | Required |
@@ -91,14 +91,19 @@ ladderline note --person "John Doe" --tag technical-direction \
 
 Refuses to run if the person isn't tracked, if `--tag` doesn't match the person's assigned ladder, or if `--date` isn't a real `YYYY-MM-DD` date (so `2026-02-30` is refused) (see [[Error-Handling]]).
 
+After the note is saved, one line may name up to 3 people with gaps in their evidence (a skill with no note in the last 30 days). No other command shows it.
+
 ---
 
 ### `ladderline dashboard`
-Starts the local web UI at `http://127.0.0.1` (no external network access). See the dashboard design doc for the Person / Team grid / Insights / Notes tabs.
+Starts the local web UI at `http://127.0.0.1` (no external network access). It has Person, Team grid, Notes, Insights and Docs tabs.
 
 ```
 ladderline dashboard
+ladderline dashboard --port 4300
 ```
+
+`--port` must be a whole number from 1 to 65535, or 0 for any free port (default 4200). If the port is already in use, the command says so and suggests a free one.
 
 ---
 
@@ -112,10 +117,18 @@ ladderline case "John Doe" --cycle 2026-Q1 --format docx
 | Flag | Values | Required |
 |---|---|---|
 | `--cycle` | a defined cycle name | yes |
-| `--format` | `docx` (default) or `md` | no |
+| `--format` | `docx` (default) or `md`; anything else is refused | no |
 | `--prompt` | flag, no value | no |
 
-Refuses to run if there are zero notes for that person in the given cycle.
+Refuses to run if there are zero tagged notes for that person in the given cycle.
+
+**Where it's saved.** Always in `cases/<cycle>/` beside the `ladderline/` folder, from whichever subfolder you run the command.
+
+**Which notes it uses.** Every tagged note whose date is within the cycle, first and last day included. It doesn't matter if the cycle was added after the note, or overlaps another one. A note whose `cycle:` field names this cycle but whose date is outside it is still included, with a warning.
+
+**Untagged notes are left out.** If there are any in the cycle, the terminal says how many, names up to 5 of the files, and explains how to tag them: open the file, add a line like `tag: ownership` between the `---` lines, and run `case` again. The case itself doesn't mention them.
+
+**The last line** says how many notes the case is made from and the dates they cover. If some are dated outside the cycle, it says how many.
 
 **Bad notes are warned about, not used.** A note with missing or broken frontmatter, a missing or invalid date, or a tag that isn't on the person's ladder is left out of the case, and a ⚠ line names its file and the problem (with "Did you mean" for a misspelt tag). The other notes are used as normal. The case file is named after the person's ID.
 
@@ -133,7 +146,7 @@ ladderline case --all --cycle 2026-Q1
 ladderline case --all --cycle 2026-Q1 --as report
 ladderline case --all --cycle 2026-Q1 --prompt
 ```
-Generates one file per tracked person into `./cases/<cycle>/`, e.g. `./cases/2026-Q1/john-doe.docx`. `--as` filters to a relationship (e.g. only direct reports). `--prompt` generates one `.prompt.txt` per person alongside each case. Anyone with zero notes that cycle, or whose ladder is missing or broken, is skipped with a warning; the rest still generate. A broken `person.yaml` is reported with its file name and problem, whatever `--as` says. Existing files are never overwritten — see above.
+Generates one file per tracked person into `cases/<cycle>/` beside the `ladderline/` folder, e.g. `cases/2026-Q1/john-doe.docx`. `--as` filters to a relationship (e.g. only direct reports); a value that doesn't exist is an error, with a suggestion. If nobody matches, or nobody has notes to use, it says so and writes nothing. `--prompt` generates one `.prompt.txt` per person alongside each case. Anyone with zero notes that cycle, or whose ladder is missing or broken, is skipped with a warning; the rest still generate. A broken `person.yaml` is reported with its file name and problem, whatever `--as` says. Existing files are never overwritten — see above.
 
 ---
 
@@ -149,7 +162,7 @@ An unknown `--person` is an error. Notes that can't be read properly (see `case`
 ---
 
 ### `ladderline cycle add <name>`
-Defines a named review period.
+Defines a named review period. Notes already logged within its dates belong to it straight away. Cycles may overlap.
 
 ```
 ladderline cycle add 2026-Q2 --start 2026-04-01 --end 2026-06-30
@@ -160,47 +173,53 @@ ladderline cycle add 2026-Q2 --start 2026-04-01 --end 2026-06-30
 ---
 
 ### `ladderline export`
-Zips the entire workspace for backup or transfer to another machine. Accepts optional filters to export a deliberate slice instead of everything — useful for sharing only one person's notes (e.g. for a 360) without exposing every other report's evidence.
+With no filters, makes a complete backup: every file in the workspace exactly as it is, including archived people, people with no notes, ladders nobody uses and broken files. Only Git's own files are skipped (see below). With filters, exports only that slice — useful for sharing one person's notes (e.g. for a 360) without exposing anyone else's.
 
 ```
-ladderline export                          # full workspace
+ladderline export                          # everything, archived people included
 ladderline export --person "Jan Kowalski"  # just one person
 ladderline export --cycle 2026-Q1          # just one cycle, across everyone
-ladderline export --since 2026-01-01       # everything logged after a date
+ladderline export --since 2026-01-01       # everything logged on or after a date
 ```
 
-An unknown `--person` is an error. A full or one-person export includes every note file, even ones with problems; `--cycle` and `--since` include only notes that can be read. Someone whose `person.yaml` is broken is left out of the zip, and a warning names the file: fix it and export again for a complete backup.
+- **Filtered exports never include archived people.** Only a full export does, so think before you share one.
+- **Never overwrites.** If `ladderline-export.zip` exists, the new one is `ladderline-export-2.zip`, then `-3`, and so on. The full path is printed.
+- An unknown `--person`, a `--cycle` that isn't defined (see `cycle list`) or an invalid `--since` date is an error, and no zip is written. The same goes for filters that are fine but match no notes.
+- **Git's own files are never copied.** If you use Git inside `ladderline/`, any `.git` file or folder is skipped, and the command says so. Your Git history isn't in the backup.
+- `--person` includes every note file of that person, even ones with problems; `--cycle` and `--since` include only notes that can be read. `--cycle` picks notes the same way `case` does, untagged ones included.
+- In a filtered export, someone whose `person.yaml` is broken is left out, with a warning that names the file.
+- Links inside the workspace aren't followed or copied; a warning names each one.
 
 ---
 
 ### `ladderline import <file.zip>`
-Restores or merges a workspace from an exported zip. Expects the same structure `export` produces — not designed to ingest an arbitrary hand-zipped folder.
+Restores a workspace from a zip made by `export`, or merges it into the one here. Zips made by 0.1.x work too.
 
 ```
-ladderline import backup-2026-06-01.zip
+ladderline import ladderline-export.zip
+ladderline import ladderline-export.zip --force
 ```
 
-- If no workspace exists in the current directory, import creates one (effectively `init` + `import` combined). If one exists, it merges into it.
-- Every file in the zip must sit inside its `ladderline/` folder. If any entry would land anywhere else (for example `../x`, an absolute path, or a file next to `ladderline/`), the whole import is refused and nothing is written.
-- Any `ladders/` files in the zip not already present locally are brought in automatically — a note pointing at a missing ladder would otherwise be orphaned. A note whose ladder truly can't be resolved lands as a **notag** entry with a warning, rather than failing silently.
-- Conflicts are resolved **file-by-file**, not person-by-person — only genuinely overlapping filenames prompt a decision:
-  ```
-  ⚠ john-doe/2026-02-10-technical-direction.md already exists and differs.
-    Merge (keep both, second file renamed) / Skip (keep existing) / Overwrite (replace)?
-  ```
-  Choose once for the whole import, or per-file.
+- It merges into the workspace in the current folder or the nearest folder above it, like every other command. Only if there is none does it create a new one, in the current folder. It prints which one it used.
+- **Git's own files are never imported.** Any `.git` file or folder in the zip is skipped, and the command says so. Git runs programs it finds there, so a zip must not be able to add any.
+- **Everything is checked before anything is written.** If any check below fails, nothing is imported.
+- **Files that already exist** with the same content are left alone. If the content differs, your file is kept and the command lists what it skipped. Add `--force` to replace your files with the ones from the zip. It never asks file by file.
+- **Two people are never mixed.** If an ID exists both here and in the zip but the names differ, the command lists them and stops, even with `--force`. It also stops if one of the names can't be read. To keep the zip's people apart, import it in a folder with no workspace in it or above it. If it's the same person, write their name the same way in both `person.yaml` files.
+- **Limits:** at most 20,000 files and 200 MB once unpacked. The real unpacked size is counted, not the size the zip claims.
+- Every file in the zip must sit inside its `ladderline/` folder. An entry that would land anywhere else (for example `../x`, an absolute path, or a file next to `ladderline/`) is refused, and so is a damaged file.
+- Ladders in the zip are added like any other file. If someone's ladder is in neither place, their notes stay as they are and a warning names the missing ladder.
 
 ---
 
-### `ladderline note delete`
+### `ladderline note-delete`
 Removes a single note file. Always asks for confirmation — no `--force` shortcut, given how costly losing evidence is.
 
 ```
-ladderline note delete --person "John Doe" --date 2026-02-10 --tag technical-direction
-⚠ This will permanently delete this note. Are you sure? (y/N)
+ladderline note-delete --person "John Doe" --date 2026-02-10 --tag working-with-others
+This will permanently delete this note. Are you sure? (y/N)
 ```
 
-`--filename` picks one exact note when several match. It takes only the file name of a `.md` note directly inside that person's folder, like `2026-02-10-technical-direction.md` — anything with a folder, `..`, or another file type is refused.
+`--filename` picks one exact note when several match. It takes only the file name of a `.md` note directly inside that person's folder, like `2026-02-10-working-with-others.md` — anything with a folder, `..`, or another file type is refused.
 
 ---
 
@@ -229,7 +248,7 @@ ladderline repair
 
 For each leftover it shows the person, the folder it will use (a new ID, never an existing folder), and every note with its date and first line. **Every name with an empty ID shared one location in 0.1.x, so these notes may be about different people.** You choose which notes to move (`1,3-4`, `all` or `none`), then confirm. Chosen notes and `person.yaml` move into the new folder; nothing is overwritten, and the only change inside a moved note is its `person:` field.
 
-**Notes without a `person.yaml`.** Notes you didn't choose, or that were left with no `person.yaml`, can go to people you already track. `repair` lists them, asks for a person (a name or `id:<id>`), then which notes are theirs, and confirms before moving them. This repeats until none are left; press Enter instead of naming a person to leave the rest where they are. If the person already has a note with the same file name, the moved one gets a free name (`2026-02-05-reliability-2.md`). The pointer in other commands goes away once nothing is left.
+**Notes without a `person.yaml`.** Notes you didn't choose, or that were left with no `person.yaml`, can go to people you already track. `repair` lists them, asks for a person (a name or `id:<id>`), then which notes are theirs, and confirms before moving them. This repeats until none are left; press Enter instead of naming a person to leave the rest where they are. If the person already has a note with the same file name, the moved one gets a free name (`2026-02-05-ownership-2.md`). The pointer in other commands goes away once nothing is left.
 
 If a `person.yaml` there is broken, fix it first, then run `repair` again. A note that isn't saved as UTF-8 text is left where it is.
 
@@ -239,8 +258,8 @@ If a `person.yaml` there is broken, fix it first, then run `repair` again. A not
 Refuses if any tracked person is still assigned to that ladder, rather than silently orphaning them.
 
 ```
-ladderline ladder remove senior-to-staff-eng.yaml
-✗ 3 people are still assigned to senior-to-staff-eng.yaml — reassign them first, or use --force.
+ladderline ladder remove company-ladder.yaml
+✗ 3 people are still assigned to company-ladder.yaml — reassign them first, or use --force.
 ```
 
 ---

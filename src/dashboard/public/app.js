@@ -41,7 +41,7 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
 
 async function loadPeople() {
   const res = await fetch("/api/people");
-  const { people, warnings } = await res.json();
+  const { people, warnings, ladderHint } = await res.json();
   renderWarnings(warnings);
   const list = document.getElementById("person-list");
   const main = document.getElementById("main");
@@ -54,8 +54,9 @@ async function loadPeople() {
             No one tracked yet.<br/><br/>
             Run this in your terminal to get started:<br/>
             <code style="display:inline-block; margin-top:8px; padding:6px 10px; background:#fff; border:1px solid var(--border); border-radius:6px; font-size:12px;">
-            ladderline track "Name" --ladder generic-ic-ladder.yaml --as report
+            ladderline track "Name" --ladder ${esc(ladderHint.value)} --as report
             </code>
+            ${ladderHint.tip ? `<br/><br/>${esc(ladderHint.tip)}` : ""}
         </div>
       </div>`;
     return;

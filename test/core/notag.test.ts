@@ -13,8 +13,8 @@ describe("listNotagNotes", () => {
   beforeEach(() => {
     testDir = mkdtempSync(join(tmpdir(), "ladderline-test-"));
     workspace = createWorkspace(testDir);
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
-    trackPerson(workspace, "Raj Patel", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Raj Patel", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "technical-direction", date: "2026-02-10", text: "tagged note" });
     addNote(workspace, "Sarah Chen", { notag: true, date: "2026-02-15", text: "sarah's notag" });
     addNote(workspace, "Raj Patel", { notag: true, date: "2026-03-01", text: "raj's notag" });

@@ -35,6 +35,15 @@ export function printFileWarnings(warnings: Array<{ file: string; message: strin
   }
 }
 
+const GIT_PATHS_SHOWN = 5;
+
+/** Says which .git files and folders export or import skipped. */
+export function printGitSkipped(paths: string[]): void {
+  if (paths.length === 0) return;
+  const more = paths.length - GIT_PATHS_SHOWN;
+  printInfo(`Skipped Git's own files, which Ladderline never copies: ${paths.slice(0, GIT_PATHS_SHOWN).join(", ")}${more > 0 ? ` and ${more} more` : ""}`);
+}
+
 /**
  * How a command takes a person, for its "Pick one by ID" hint. `ref` is like
  * id:priya-mobile. Most commands use --person, so that's the usual form.

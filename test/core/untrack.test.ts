@@ -14,7 +14,7 @@ describe("archivePerson / purgePerson", () => {
   beforeEach(() => {
     testDir = mkdtempSync(join(tmpdir(), "ladderline-test-"));
     workspace = createWorkspace(testDir);
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "reliability", date: "2026-02-10", text: "..." });
   });
 

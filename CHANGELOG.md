@@ -4,7 +4,26 @@ All notable changes to Ladderline are documented here. Format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
+### What changes for you
+
+If you're coming from 0.1.x:
+
+- **Your workspace keeps working.** No folder is renamed and your ladder files aren't touched. Zips made by 0.1.x still import.
+- **New workspaces start with different ladders.** `generic-ic-ladder.yaml` is now called `engineering-ladder.yaml`, and there's a new `any-role-ladder.yaml` for any department. If you have scripts that run `init` and then use the old name, change it.
+- **Make a new backup.** Exports from 0.1.x left out archived people, people with no notes and ladders nobody used. `export` with no filters now copies every file. It includes archived people, so use `--person` when you share a zip.
+- **Cases may include more notes.** A note now counts for every review period its date falls in, even one you added later.
+- **Cases are saved beside the `ladderline/` folder,** not in the folder where you run the command. `import` also uses the workspace above the current folder, if there is one.
+- **Mistyped options now stop the command.** A review period, `--as` value or `--format` that doesn't exist is an error in `case` and `export`. Before, you could get an empty zip or no cases, with no error.
+- **If you see a line about `ladderline repair`,** an old version left some files in the wrong place. Run it to choose where they go.
+- **Scripts that read the dashboard's API:** `slug` is now `id`, and `/api/people` returns an object with `people`, `warnings` and `ladderHint`.
+
 ### Added
+- `any-role-ladder.yaml`, a starter ladder for any department: Delivering results, Good judgement, Working with others, Helping others grow, Ownership. The demo uses it.
+- `case` says how many untagged notes from the period it left out, and how to tag them. This is only in the terminal, not in the case.
+- `dashboard` says when its port is already in use, and suggests a free one.
+- `export` warns when a backup is too big for `import`, and names any link it didn't copy.
 - People are identified by their folder name (their ID). `track` prints the ID, and `--id` picks one by hand, e.g. `track "Priya" --id priya-mobile` for a second person called Priya.
 - Every command that takes a person accepts a name or `id:<id>`. If a name matches more than one person, the command changes nothing, lists each one's name, ID and ladder, and shows how to pick one by ID in that command.
 - `ladderline repair` moves the `person.yaml` and notes that 0.1.x left in the workspace root, `ladders/` or `archived/` into a folder of their own. It shows each note's date and first line, warns that they may be about different people, lets you choose which to move, and never overwrites. Notes left there without a `person.yaml` can be given to people you already track: name a person, choose their notes, and repeat until none are left or you stop. Other commands only point to `repair`, until nothing is left to move.
@@ -12,6 +31,19 @@ All notable changes to Ladderline are documented here. Format follows [Keep a Ch
 - Naming a person whose `person.yaml` is broken, or their ID, says the file is broken and what's wrong, instead of "isn't tracked yet". `track` doesn't start a second person with that name unless you add `--id`.
 
 ### Changed
+- `export` with no filters copies every file in the workspace exactly as it is: archived people, people with no notes, unused ladders and broken files too. Filtered exports never include archived people.
+- `export` and `import` skip every `.git` file or folder, at any depth and in any letter case, and say so. A zip can't bring in Git hooks.
+- `import` uses the workspace in the current folder or the nearest one above it, like every other command. It creates a new one only when there is none.
+- `export --cycle` refuses a review period that doesn't exist, and `case --as` a relationship that doesn't exist, with "Did you mean". If the filters are valid but match nothing, the command says so and writes nothing.
+- Hints name a ladder only if it's the only one in the workspace. If there are several, they show `<file>` and point to `ladderline ladder list`.
+- `export` never overwrites a zip. It uses `-2`, `-3` and so on, and prints the full path.
+- `import` stops before writing anything if an ID belongs to different people here and in the zip, and lists them. `--force` doesn't change that.
+- `import` takes at most 20,000 files and 200 MB, counting the real unpacked size, and checks the whole zip before writing anything.
+- Cases are always saved in `cases/` beside the `ladderline/` folder, from whichever subfolder the command is run.
+- A note belongs to a review period if its date is within it, even if the period was added later or overlaps another. A note that names the period but is dated outside it is still included, with a warning. `case`, `export --cycle`, and the dashboard's cycle readiness all use this rule.
+- The "gaps in their evidence" reminder is shown only after `note`, on one line, with at most 3 names.
+- New workspaces get `any-role-ladder.yaml` and `engineering-ladder.yaml` (the old `generic-ic-ladder.yaml`, renamed). Existing workspaces keep their own ladder files.
+- Commands start faster: the packages for the dashboard and for docx files are loaded only when they're needed.
 - New IDs keep letters, marks and digits from any script, so "प्रिया" and "அருண்" can be tracked. IDs are at most 60 characters, cut without separating a letter from its marks. Windows device names (`con`, `nul`, `aux`, `prn`, `com1`–`com9`, `lpt1`–`lpt9`) are refused, as well as empty IDs, `ladders` and `archived`. Existing folders are never renamed, so workspaces from 0.1.x work unchanged.
 - People are found by reading the folders and each `person.yaml`, never by rebuilding the ID from the name. IDs are compared in NFC and ignoring case.
 - Tracking a name that is already tracked is refused, with a hint to add `--id`. Different names that give the same ID get `-2`, `-3`, and so on. An archived person's ID is never reused; the new person gets the next free number and is told why.
@@ -25,6 +57,12 @@ All notable changes to Ladderline are documented here. Format follows [Keep a Ch
 - Case files are named after the person's ID.
 
 ### Fixed
+- `case` refuses any `--format` other than `docx` and `md`. Before, `--format pdf` wrote plain text into a `.pdf` file.
+- The last line of a case no longer says that all its notes are from the period when some are dated outside it.
+- `export` refuses an invalid `--since` date. Before, any text was accepted.
+- `dashboard` refuses an invalid `--port`. Before, `42abc` was read as 42, and a port in use ended in a crash.
+- A person's ladder must be a file directly inside `ladders/`. Before, a path in `person.yaml` could read a file from anywhere, and `export` could copy it into the zip.
+- `import` no longer overwrites files in a `ladderline/` folder that has no `config.yaml`, and a damaged zip gives a clear message.
 - Notes, `person.yaml` and `cycles.yaml` saved with Windows line endings or a byte-order mark are read correctly. Before, a note with CRLF line endings broke the whole note listing.
 - One bad note, `person.yaml` or ladder no longer breaks the case, `notag list`, the Team grid, insights or the dashboard for everyone else.
 - "Today" is the computer's local date, not the UTC date, for a note's default date, the demo workspace, staleness and the nudge.
@@ -45,6 +83,7 @@ All notable changes to Ladderline are documented here. Format follows [Keep a Ch
 
 ### Fixed
 - `dashboard` now listens on `127.0.0.1` only. Before, it listened on every network interface, so other devices on the network could open it. The startup message now prints `http://127.0.0.1:<port>`.
+- `--version` reads the version from `package.json`, so it always matches the installed package. Before, the number was written by hand in the code.
 
 ## [0.1.0] - 2026-07-10
 
@@ -66,7 +105,8 @@ All notable changes to Ladderline are documented here. Format follows [Keep a Ch
 - Fully local — plain YAML/Markdown files, no server, no database, no telemetry
 - Gaps are shown honestly, never smoothed over
 
-[Unreleased]: https://github.com/umbrova/ladderline/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/umbrova/ladderline/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/umbrova/ladderline/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/umbrova/ladderline/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/umbrova/ladderline/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/umbrova/ladderline/releases/tag/v0.1.0

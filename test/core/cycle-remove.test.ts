@@ -33,7 +33,7 @@ describe("removeCycle", () => {
   });
 
   it("removes the cycle but warns when notes still reference it", () => {
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addNote(workspace, "Sarah Chen", { tag: "reliability", date: "2026-02-10", text: "..." });
     const result = removeCycle(workspace, "2026-Q1");
     expect(result.warning).toContain("still reference cycle");

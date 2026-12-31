@@ -9,9 +9,9 @@
 There's also a local dashboard — [see the full tour with screenshots →](../../wiki/Dashboard-Tour)
 
 
-Every engineering manager knows the feeling: promo season arrives, and you're trying to reconstruct six months of a report's growth from memory, old Slack messages, and a vague sense that *something* good happened in March. Ladderline fixes that by giving you a place to jot a two-line note the moment something evidence-worthy happens — tagged against your team's actual career ladder — so a real, dated record builds itself quietly all year. When it's time to write the case, you're assembling, not remembering.
+Every manager knows the feeling: promo season arrives, and you're trying to reconstruct six months of a report's growth from memory, old Slack messages, and a vague sense that *something* good happened in March. Ladderline works for any department, and fixes that by giving you a place to jot a two-line note the moment something evidence-worthy happens — tagged against your team's actual career ladder — so a real, dated record builds itself quietly all year. When it's time to write the case, you're assembling, not remembering.
 
-- **Local-first.** Everything lives in plain YAML/Markdown files on your machine — no server, no account, no database, nothing to trust with sensitive people-data but yourself.
+- **Local-first.** Everything lives in plain YAML/Markdown files on your computer — no account, no database, and nothing is sent anywhere. The optional dashboard is a small web server that runs on your own computer and can only be opened from it.
 - **Never invents.** Cases are assembled only from what you actually logged. Gaps are shown honestly, not smoothed over.
 - **Plain files, no lock-in.** Notes are Markdown with YAML frontmatter — open them in any text editor, or Obsidian, or grep them. Nothing about this tool traps your data.
 
@@ -36,12 +36,12 @@ ladderline init
 # Define a review period
 ladderline cycle add 2026-Q1 --start 2026-01-01 --end 2026-03-31
 
-# Start tracking someone against the bundled default ladder
-ladderline track "John Doe" --ladder generic-ic-ladder.yaml --as report
+# Start tracking someone against the starter ladder for any role
+ladderline track "John Doe" --ladder any-role-ladder.yaml --as report
 
 # Log evidence the moment something happens — takes 10 seconds
-ladderline note "Pushed back on the caching design, adopted by 3 teams" \
-  --person "John Doe" --tag technical-direction --date 2026-02-10
+ladderline note "Got sales and finance to agree on one refund process" \
+  --person "John Doe" --tag working-with-others --date 2026-02-10
 
 # See it all in the local dashboard
 ladderline dashboard
@@ -50,7 +50,16 @@ ladderline dashboard
 ladderline case "John Doe" --cycle 2026-Q1
 ```
 
-That last command writes `./cases/2026-Q1/john-doe.docx` — a structured brief grouped by competency, every line traceable to a dated note you actually wrote, with any competency that has zero evidence shown honestly rather than glossed over. It never overwrites an existing case: run it again and you get `john-doe-2.docx`.
+That last command writes `cases/2026-Q1/john-doe.docx`, beside the `ladderline/` folder — a structured brief grouped by competency, every line traceable to a dated note you actually wrote, with any competency that has zero evidence shown honestly rather than glossed over. It never overwrites an existing case: run it again and you get `john-doe-2.docx`.
+
+## Ladders
+
+A ladder is the list of skills you collect evidence for. A new workspace has two to start from:
+
+- `any-role-ladder.yaml` works for any department: Delivering results, Good judgement, Working with others, Helping others grow, Ownership.
+- `engineering-ladder.yaml` is an example made for one department.
+
+If your company has its own ladder, write it in the same simple format and add it with `ladderline ladder add <file>`. The format is in the [wiki](../../wiki/File-and-Folder-Conventions).
 
 ## What it's for
 
@@ -78,8 +87,8 @@ Track anyone with `--as report | self | mentee | cross-team | peer` — the mech
 | `ladderline cycle remove <name>` | Remove a defined cycle |
 | `ladderline case [name] --cycle <name> [--format docx\|md] [--all] [--as <relationship>] [--prompt]` | Assemble a case — one person, or `--all` for everyone |
 | `ladderline notag list [--person <name>]` | List notes not yet mapped to a competency |
-| `ladderline export [--person <name>] [--cycle <name>] [--since <date>]` | Zip the workspace, or a filtered slice of it |
-| `ladderline import <file.zip> [--force]` | Restore or merge a workspace from an export |
+| `ladderline export [--person <name>] [--cycle <name>] [--since <date>]` | With no filters, back up every file in the workspace to a zip, archived people included (only Git's own `.git` files are skipped). With filters, zip only that slice, never archived people. Never overwrites a zip |
+| `ladderline import <file.zip> [--force]` | Merge an export into the workspace here or above, or create one if there is none. Files that differ are skipped unless you add `--force`; if an ID belongs to different people, it stops and changes nothing |
 | `ladderline dashboard [--port <port>]` | Launch the local web dashboard |
 
 Wherever a command takes a person, you can give their name or `id:<id>` (their folder name), for example `--person "id:priya-mobile"`. If a name matches more than one person, the command changes nothing and lists them.
@@ -98,7 +107,7 @@ Every command supports `--help`. Full details, file formats, and conventions liv
 - **Insights** — coverage percentage, what's going stale, your own logging cadence, and cycle readiness
 - **Docs** — the same reference material as the wiki, rendered locally so it works fully offline
 
-A small badge in the top bar surfaces when something needs attention — the same signal also shows up as a one-line nudge before any command's output, right in your terminal.
+A small badge in the top bar surfaces when something needs attention — after you log a note, the terminal also shows one line naming up to 3 people with gaps in their evidence.
 
 ## Why plain files
 
@@ -107,13 +116,13 @@ Every note is Markdown with YAML frontmatter:
 ```markdown
 ---
 person: john-doe
-tag: technical-direction
+tag: working-with-others
 date: 2026-02-10
 cycle: 2026-Q1
 ---
-Pushed back on the caching design in the payments migration doc,
-proposed the write-through approach, and 3 other teams adopted it
-after her RFC review.
+Sales and finance each had their own refund process. Ran two short
+meetings, wrote down one process both could accept, and customers
+now get refunds in 3 days instead of 10.
 ```
 
 You can write these by hand — in Obsidian, in any editor, however you like. Ladderline doesn't care how a note was created, only that it's a valid file in the right place. Full conventions are documented in the [wiki](../../wiki).

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { mkdtempSync, rmSync, existsSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -20,11 +20,11 @@ describe("workspace", () => {
     rmSync(testDir, { recursive: true, force: true });
   });
 
-  it("creates config.yaml, cycles.yaml, and a default ladder", () => {
+  it("creates config.yaml, cycles.yaml, and the two starter ladders", () => {
     createWorkspace(testDir);
     expect(existsSync(join(testDir, "ladderline", "config.yaml"))).toBe(true);
     expect(existsSync(join(testDir, "ladderline", "cycles.yaml"))).toBe(true);
-    expect(existsSync(join(testDir, "ladderline", "ladders", "generic-ic-ladder.yaml"))).toBe(true);
+    expect(readdirSync(join(testDir, "ladderline", "ladders")).sort()).toEqual(["any-role-ladder.yaml", "engineering-ladder.yaml"]);
   });
 
   it("refuses to create a workspace that already exists", () => {

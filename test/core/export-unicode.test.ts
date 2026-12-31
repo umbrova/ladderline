@@ -7,7 +7,7 @@ import { addNote, listNotes } from "../../src/core/notes.js";
 import { buildExportZip } from "../../src/core/export.js";
 import { importZip } from "../../src/core/import.js";
 import { createWorkspace } from "../../src/core/workspace.js";
-import { freshWorkspace, LADDER, type TempWorkspace } from "../helpers/workspaces.js";
+import { freshWorkspace, NEW_LADDER, type TempWorkspace } from "../helpers/workspaces.js";
 
 let source: TempWorkspace;
 const targets: string[] = [];
@@ -18,9 +18,9 @@ afterEach(() => {
 
 function exportHindiPriya(filters = {}) {
   source = freshWorkspace();
-  trackPerson(source.workspace, "प्रिया शर्मा", { ladder: LADDER, as: "report" });
+  trackPerson(source.workspace, "प्रिया शर्मा", { ladder: NEW_LADDER, as: "report" });
   addNote(source.workspace, "प्रिया शर्मा", { tag: "mentorship", date: "2026-02-10", text: "प्रिया ने नए साथियों को सिखाया।" });
-  trackPerson(source.workspace, "அருண்", { ladder: LADDER, as: "peer" });
+  trackPerson(source.workspace, "அருண்", { ladder: NEW_LADDER, as: "peer" });
   addNote(source.workspace, "அருண்", { tag: "reliability", date: "2026-02-11", text: "அருண் fixed the pager." });
   const zipPath = join(source.dir, "export.zip");
   buildExportZip(source.workspace, filters).writeZip(zipPath);

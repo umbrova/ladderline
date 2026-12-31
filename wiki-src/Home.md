@@ -1,6 +1,6 @@
 # Ladderline Wiki
 
-Ladderline is an open source, local-first tool for engineering managers to log evidence of a report's (or their own) growth against a career ladder, and generate a grounded case at review time.
+Ladderline is an open source, local-first tool for managers in any department to log evidence of a report's (or their own) growth against a career ladder, and generate a grounded case at review time.
 
 This wiki is the reference for every convention the project follows — naming, file formats, CLI behavior, and error handling — so contributors and users don't have to reverse-engineer it from the source.
 

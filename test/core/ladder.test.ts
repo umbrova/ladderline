@@ -19,8 +19,8 @@ describe("ladder", () => {
     rmSync(testDir, { recursive: true, force: true });
   });
 
-  it("lists the bundled default ladder after init", () => {
-    expect(listLadders(workspace)).toEqual(["generic-ic-ladder.yaml"]);
+  it("lists the two starter ladders after init", () => {
+    expect(listLadders(workspace)).toEqual(["any-role-ladder.yaml", "engineering-ladder.yaml"]);
   });
 
   it("registers a valid external ladder", () => {
@@ -43,13 +43,13 @@ describe("ladder", () => {
   });
 
   it("refuses to re-register a ladder with the same filename", () => {
-    const externalPath = join(testDir, "generic-ic-ladder.yaml");
+    const externalPath = join(testDir, "engineering-ladder.yaml");
     writeFileSync(externalPath, `ladder: "Different content, same filename"\ncompetencies:\n  - id: foo\n    name: "Foo"\n`);
     expect(() => addLadder(workspace, externalPath)).toThrow(LadderAlreadyExistsError);
   });
 
   it("loads a ladder and extracts its valid tag ids", () => {
-    const ladder = loadLadder(workspace, "generic-ic-ladder.yaml");
+    const ladder = loadLadder(workspace, "engineering-ladder.yaml");
     expect(getValidTags(ladder)).toContain("technical-direction");
   });
 

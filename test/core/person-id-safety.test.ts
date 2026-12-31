@@ -13,7 +13,7 @@ describe("person IDs that would point at the wrong folder", () => {
   beforeEach(() => {
     testDir = mkdtempSync(join(tmpdir(), "ladderline-test-"));
     workspace = createWorkspace(testDir);
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
   });
 
   afterEach(() => {
@@ -23,17 +23,17 @@ describe("person IDs that would point at the wrong folder", () => {
   // 0.2.0: "प्रिया" now has a real ID (letters from any script), so this uses
   // a name made only of punctuation, which still gives an empty ID.
   it("refuses to track a name whose ID would be empty, and writes nothing to the workspace root", () => {
-    expect(() => trackPerson(workspace, "!!!", { ladder: "generic-ic-ladder.yaml", as: "report" })).toThrow(
+    expect(() => trackPerson(workspace, "!!!", { ladder: "engineering-ladder.yaml", as: "report" })).toThrow(
       LadderlineError
     );
-    expect(() => trackPerson(workspace, "!!!", { ladder: "generic-ic-ladder.yaml", as: "report" })).toThrow(
+    expect(() => trackPerson(workspace, "!!!", { ladder: "engineering-ladder.yaml", as: "report" })).toThrow(
       /folder name/
     );
     expect(existsSync(join(workspace, "person.yaml"))).toBe(false);
   });
 
   it.each(["Ladders", "ARCHIVED", "  archived  "])("refuses to track %j, whose ID is a reserved folder", (name) => {
-    expect(() => trackPerson(workspace, name, { ladder: "generic-ic-ladder.yaml", as: "report" })).toThrow(
+    expect(() => trackPerson(workspace, name, { ladder: "engineering-ladder.yaml", as: "report" })).toThrow(
       /reserved/
     );
     expect(existsSync(join(workspace, "ladders", "person.yaml"))).toBe(false);
@@ -50,7 +50,7 @@ describe("person IDs that would point at the wrong folder", () => {
   // The cases below simulate a bad ID that got through anyway, for example
   // a workspace created by an older version with person.yaml at its root.
   it("purge refuses an empty ID and leaves the workspace intact", () => {
-    writeFileSync(join(workspace, "person.yaml"), "name: प्रिया\nladder: generic-ic-ladder.yaml\nas: report\n");
+    writeFileSync(join(workspace, "person.yaml"), "name: प्रिया\nladder: engineering-ladder.yaml\nas: report\n");
     expect(() => purgePerson(workspace, "प्रिया")).toThrow(LadderlineError);
     expect(existsSync(join(workspace, "config.yaml"))).toBe(true);
     expect(existsSync(join(workspace, "sarah-chen", "person.yaml"))).toBe(true);
@@ -67,11 +67,11 @@ describe("person IDs that would point at the wrong folder", () => {
   it("purge refuses the reserved ladders/ folder even if it contains a person.yaml", () => {
     writeFileSync(join(workspace, "ladders", "person.yaml"), "name: Ladders\n");
     expect(() => purgePerson(workspace, "Ladders")).toThrow(LadderlineError);
-    expect(existsSync(join(workspace, "ladders", "generic-ic-ladder.yaml"))).toBe(true);
+    expect(existsSync(join(workspace, "ladders", "engineering-ladder.yaml"))).toBe(true);
   });
 
   it("archive refuses an empty ID and leaves the workspace in place", () => {
-    writeFileSync(join(workspace, "person.yaml"), "name: प्रिया\nladder: generic-ic-ladder.yaml\nas: report\n");
+    writeFileSync(join(workspace, "person.yaml"), "name: प्रिया\nladder: engineering-ladder.yaml\nas: report\n");
     expect(() => archivePerson(workspace, "प्रिया")).toThrow(LadderlineError);
     expect(existsSync(join(workspace, "config.yaml"))).toBe(true);
     expect(existsSync(join(workspace, "sarah-chen", "person.yaml"))).toBe(true);

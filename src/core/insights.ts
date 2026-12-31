@@ -1,11 +1,13 @@
 import { listTrackedPeople, personLabels } from "./people.js";
 import { buildOverviewFor, type PersonOverview } from "./overview.js";
-import { listCycles } from "./cycles.js";
+import { listCycles, noteBelongsToCycle } from "./cycles.js";
 import { readPersonNotes } from "./notes.js";
 import { localToday, daysBetweenDates } from "./dates.js";
 import { LadderlineError } from "./errors.js";
 
 const STALE_THRESHOLD_DAYS = 30;
+/** The reminder after `note` is one short line, however many people are tracked. */
+const NUDGE_MAX_NAMES = 3;
 
 export interface CoverageInsight {
   percent: number;
@@ -114,7 +116,7 @@ export function buildInsights(workspacePath: string, asOf: Date = new Date()): I
   const cycleReadiness: CycleReadiness[] = cycles.map((cycle) => {
     let readyCount = 0;
     for (const { person, overview } of usable) {
-      const cycleNotes = (notesById.get(person.id) ?? []).filter((n) => n.frontmatter.cycle === cycle.name);
+      const cycleNotes = (notesById.get(person.id) ?? []).filter((n) => noteBelongsToCycle(n.frontmatter, cycle));
       const coveredTags = new Set(cycleNotes.map((n) => n.frontmatter.tag).filter(Boolean));
       const allCovered = overview.sections.every((s) => coveredTags.has(s.tagId));
       if (allCovered) readyCount++;
@@ -129,8 +131,10 @@ export function buildStalenessNudgeText(workspacePath: string, asOf: Date = new 
   const { goingStale } = buildInsights(workspacePath, asOf);
   if (goingStale.length === 0) return null;
 
-  const uniqueNames = Array.from(new Map(goingStale.map((s) => [s.personId, s.personLabel])).values());
+  const uniqueNames = Array.from(new Map(goingStale.map((s) => [s.personId, s.personLabel.replace(/\s+/g, " ")])).values());
   const verb = uniqueNames.length === 1 ? "has" : "have";
   const noun = uniqueNames.length === 1 ? "person" : "people";
-  return `${uniqueNames.length} ${noun} ${verb} gaps in their evidence (stale or missing 30+ days): ${uniqueNames.join(", ")}`;
+  const more = uniqueNames.length - NUDGE_MAX_NAMES;
+  const names = uniqueNames.slice(0, NUDGE_MAX_NAMES).join(", ") + (more > 0 ? ` and ${more} more` : "");
+  return `${uniqueNames.length} ${noun} ${verb} gaps in their evidence (stale or missing 30+ days): ${names}`;
 }

@@ -17,13 +17,17 @@ import {
   IdPrefixNameError,
   findClosestMatch,
 } from "./errors.js";
-import { listLadders, loadLadder } from "./ladder.js";
+import { ladderHint, listLadders, loadLadder, type LadderHint } from "./ladder.js";
 import { isDirectChildFolder } from "./safe-path.js";
-import { readTextFile, readYamlFile, firstLineOf } from "./text.js";
+import { readTextFile, firstLineOf } from "./text.js";
 import { legacyLeftoverHint } from "./repair.js";
 
 export const VALID_RELATIONSHIPS = ["report", "self", "mentee", "cross-team", "peer"] as const;
 export type Relationship = (typeof VALID_RELATIONSHIPS)[number];
+
+export function assertValidRelationship(value: string): asserts value is Relationship {
+  if (!VALID_RELATIONSHIPS.includes(value as Relationship)) throw new InvalidRelationshipError(value, [...VALID_RELATIONSHIPS]);
+}
 
 export interface PersonRecord {
   name: string;
@@ -129,7 +133,7 @@ function withSuffix(base: string, n: number): string {
 }
 
 /** A name as typed, compared exactly: NFC, trimmed, single spaces, ignoring case. */
-function exactNameKey(name: string): string {
+export function exactNameKey(name: string): string {
   return name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
 }
 
@@ -143,13 +147,8 @@ function looseNameKey(name: string): string {
 // ---------------------------------------------------------------------------
 
 /** The name in a person.yaml that isn't valid YAML, read from its name: line alone. */
-function nameFromBrokenYaml(yamlPath: string): string | undefined {
-  let line: string | undefined;
-  try {
-    line = /^name[ \t]*:[ \t]*(\S.*)$/m.exec(readTextFile(yamlPath))?.[1].trim();
-  } catch {
-    return undefined;
-  }
+function nameFromBrokenYaml(text: string): string | undefined {
+  const line = /^name[ \t]*:[ \t]*(\S.*)$/m.exec(text)?.[1].trim();
   if (!line) return undefined;
   try {
     const value = parseYaml(line);
@@ -160,22 +159,35 @@ function nameFromBrokenYaml(yamlPath: string): string | undefined {
   return line.replace(/^["']|["']$/g, "").trim() || undefined;
 }
 
-function readPersonFolder(parentDir: string, folder: string, archived: boolean, fileLabel: string): { person?: Person; broken?: BrokenPerson } {
+/** The name in a person.yaml's text (see normalizeText), if it can be made out at all. */
+export function readPersonName(text: string): string | undefined {
+  try {
+    const name = (parseYaml(text) as { name?: unknown } | null | undefined)?.name;
+    return typeof name === "string" && name.trim() !== "" ? name : undefined;
+  } catch {
+    return nameFromBrokenYaml(text);
+  }
+}
+
+function readPersonFolder(parentDir: string, folder: string, archived: boolean, fileLabel: string, exampleLadder: () => LadderHint): { person?: Person; broken?: BrokenPerson } {
   const dir = join(parentDir, folder);
   const yamlPath = join(dir, "person.yaml");
   if (!existsSync(yamlPath)) return {};
 
+  let text = "";
   let data: unknown;
   try {
-    data = readYamlFile(yamlPath);
+    text = readTextFile(yamlPath);
+    data = parseYaml(text);
   } catch (err) {
     return {
-      broken: { id: folder, archived, name: nameFromBrokenYaml(yamlPath), file: fileLabel, problem: `isn't valid YAML (${firstLineOf(err)})` },
+      broken: { id: folder, archived, name: nameFromBrokenYaml(text), file: fileLabel, problem: `isn't valid YAML (${firstLineOf(err)})` },
     };
   }
   const d = (typeof data === "object" && data !== null ? data : {}) as Record<string, unknown>;
   const missing = ["name", "ladder", "as"].filter((field) => typeof d[field] !== "string" || (d[field] as string).trim() === "");
   if (missing.length > 0) {
+    const { file, tip } = exampleLadder();
     return {
       broken: {
         id: folder,
@@ -183,7 +195,7 @@ function readPersonFolder(parentDir: string, folder: string, archived: boolean, 
         name: missing.includes("name") ? undefined : (d.name as string),
         file: fileLabel,
         problem: `is missing ${missing.map((m) => `"${m}"`).join(", ")}`,
-        suggestion: `A person.yaml needs name, ladder and as, for example:\n  name: Sarah Chen\n  ladder: generic-ic-ladder.yaml\n  as: report`,
+        suggestion: `A person.yaml needs name, ladder and as, for example:\n  name: Sarah Chen\n  ladder: ${file}\n  as: report${tip ? `\n${tip}` : ""}`,
       },
     };
   }
@@ -211,10 +223,11 @@ export function listPeople(
 ): { people: Person[]; warnings: PersonWarning[]; broken: BrokenPerson[] } {
   const people: Person[] = [];
   const broken: BrokenPerson[] = [];
+  const exampleLadder = () => ladderHint(workspacePath);
 
   for (const folder of folderNames(workspacePath)) {
     if (LADDERLINE_FOLDERS.includes(idKey(folder))) continue;
-    const result = readPersonFolder(workspacePath, folder, false, `${folder}/person.yaml`);
+    const result = readPersonFolder(workspacePath, folder, false, `${folder}/person.yaml`, exampleLadder);
     if (result.person) people.push(result.person);
     if (result.broken) broken.push(result.broken);
   }
@@ -222,7 +235,7 @@ export function listPeople(
   if (options.includeArchived) {
     const archivedRoot = join(workspacePath, "archived");
     for (const folder of folderNames(archivedRoot)) {
-      const result = readPersonFolder(archivedRoot, folder, true, `archived/${folder}/person.yaml`);
+      const result = readPersonFolder(archivedRoot, folder, true, `archived/${folder}/person.yaml`, exampleLadder);
       if (result.person) people.push(result.person);
       if (result.broken) broken.push(result.broken);
     }
@@ -294,6 +307,7 @@ export function resolvePerson(
   const named = candidates.filter((c): c is Candidate & { name: string } => c.name !== undefined);
   const notTracked = (known: string[], query: string) =>
     new PersonNotTrackedError(ref, {
+      ladder: ladderHint(workspacePath),
       closest: findClosestMatch(query, [...new Set(known)]),
       hint: options.repairHint === false ? undefined : legacyLeftoverHint(workspacePath),
     });
@@ -430,7 +444,7 @@ export function trackPersonDetailed(
     if (base === "" || isReservedId(base)) throw new InvalidPersonNameError(name, base);
     const sameName = listTrackedPeople(workspacePath).find((p) => exactNameKey(p.record.name) === exactNameKey(name));
     if (sameName) {
-      throw new PersonAlreadyTrackedError(name, sameName.id, freePersonId(workspacePath, `${base}-2`).id);
+      throw new PersonAlreadyTrackedError(name, sameName.id, freePersonId(workspacePath, `${base}-2`).id, ladderHint(workspacePath));
     }
     // Don't start a second Sarah Chen because the first one's person.yaml can't be read.
     const sameBroken = broken.find(
@@ -442,9 +456,7 @@ export function trackPersonDetailed(
     ({ id, notices } = freePersonId(workspacePath, base));
   }
 
-  if (!VALID_RELATIONSHIPS.includes(options.as as Relationship)) {
-    throw new InvalidRelationshipError(options.as, [...VALID_RELATIONSHIPS]);
-  }
+  assertValidRelationship(options.as);
   const registeredLadders = listLadders(workspacePath);
   if (!registeredLadders.includes(options.ladder)) {
     throw new LadderNotFoundError(options.ladder, registeredLadders);
@@ -454,7 +466,7 @@ export function trackPersonDetailed(
   if (!isDirectChildFolder(workspacePath, personDir)) throw new InvalidPersonNameError(name, id);
   mkdirSync(personDir); // not recursive: fails rather than reuse a folder that appeared meanwhile
 
-  const record: PersonRecord = { name, ladder: options.ladder, as: options.as as Relationship };
+  const record: PersonRecord = { name, ladder: options.ladder, as: options.as };
   writeFileSync(join(personDir, "person.yaml"), dumpYaml(record), { flag: "wx" });
   return { id, notices };
 }

@@ -17,7 +17,7 @@ describe("case", () => {
   beforeEach(() => {
     testDir = mkdtempSync(join(tmpdir(), "ladderline-test-"));
     workspace = createWorkspace(testDir);
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addCycle(workspace, "2026-Q1", "2026-01-01", "2026-03-31");
   });
 

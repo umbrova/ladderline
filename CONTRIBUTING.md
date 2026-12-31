@@ -11,6 +11,7 @@ Thanks for taking a look — this is an early-stage OSS project, so contribution
 
 - Check the [wiki](../../wiki) first — [[Terminology]], [[Naming-Conventions]], and [[Error-Handling]] cover conventions that are treated as fixed unless discussed first. New code should reuse existing terms rather than introducing synonyms.
 - Every file in `src/` should have a matching test file in `test/`, using the same relative path with `.test.ts` appended. See the wiki's [[Testing-Conventions]] page for the unit-test vs. command-test split and the temp-workspace pattern used for command tests.
+- **No department-specific words in code, messages or screens.** Ladderline is for any department, so words that belong to one (for example "pull request", "sales quota" or "patient") go only in ladder files and examples.
 - Run the test suite before opening a PR:
 npm test
 

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -8,6 +8,9 @@ import { trackPerson } from "../../src/core/people.js";
 import { addNote } from "../../src/core/notes.js";
 import { addCycle } from "../../src/core/cycles.js";
 import { runCase } from "../../src/commands/case.js";
+
+// Loaded on demand by the command. Loading it here keeps a slow first load out of the test's own time limit.
+beforeAll(async () => void (await import("../../src/core/case-docx.js")), 60_000);
 
 describe("ladderline case output files", () => {
   let testDir: string;
@@ -19,7 +22,7 @@ describe("ladderline case output files", () => {
     originalCwd = process.cwd();
     testDir = mkdtempSync(join(tmpdir(), "ladderline-test-"));
     workspace = createWorkspace(testDir);
-    trackPerson(workspace, "Sarah Chen", { ladder: "generic-ic-ladder.yaml", as: "report" });
+    trackPerson(workspace, "Sarah Chen", { ladder: "engineering-ladder.yaml", as: "report" });
     addCycle(workspace, "2026-Q1", "2026-01-01", "2026-03-31");
     addNote(workspace, "Sarah Chen", { tag: "reliability", date: "2026-02-10", text: "Owns the notifications service" });
     process.chdir(testDir);

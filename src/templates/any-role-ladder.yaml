@@ -1,0 +1,22 @@
+ladder: "Any role — current level to next level"
+competencies:
+  - id: delivering-results
+    name: "Delivering results"
+    current_level: "Finishes agreed work on time and to a good standard"
+    next_level: "Takes on bigger, less defined work and delivers what matters most"
+  - id: good-judgement
+    name: "Good judgement"
+    current_level: "Makes sound decisions in their own work and asks for help at the right time"
+    next_level: "Makes difficult decisions well, and others ask for their view"
+  - id: working-with-others
+    name: "Working with others"
+    current_level: "Keeps people informed and is easy to work with"
+    next_level: "Brings different teams together and settles disagreements fairly"
+  - id: helping-others-grow
+    name: "Helping others grow"
+    current_level: "Shares what they know when asked"
+    next_level: "Actively helps others learn, and it shows in their work"
+  - id: ownership
+    name: "Ownership"
+    current_level: "Sees their own work through and says early when something is wrong"
+    next_level: "Takes responsibility for the outcome, including the parts nobody was given"
