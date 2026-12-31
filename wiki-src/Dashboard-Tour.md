@@ -26,6 +26,10 @@ Every logged note, filterable by person, expandable to see the raw file undernea
 
 Nothing here is reformatted or reworded — this is the literal content of the file on disk, the same file you could open directly in any text editor.
 
+A note Ladderline can't use (broken frontmatter, a bad date, a tag not on the ladder) still appears here, marked with its problem and file name, so you can always see that it exists. Those problems, and any broken `person.yaml` or ladder, also show in a warning banner at the top of the Person and Notes views.
+
+When two people share a name, the dashboard shows their ID next to it, for example `Priya (priya-mobile)`.
+
 ## Insights
 
 Coverage percentage, what's going stale, your own logging cadence, and cycle readiness — all descriptive, never a score or a ranking.

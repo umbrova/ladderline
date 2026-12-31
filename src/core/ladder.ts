@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, copyFileSync, unlinkSync } from "node:fs";
+import { existsSync, readdirSync, copyFileSync, unlinkSync } from "node:fs";
 import { join, basename } from "node:path";
 import { load as parseYaml } from "js-yaml";
 import {
@@ -8,6 +8,7 @@ import {
   LadderInUseError,
 } from "./errors.js";
 import { listTrackedPeople } from "./people.js";
+import { readTextFile } from "./text.js";
 
 export interface Competency {
   id: string;
@@ -65,7 +66,7 @@ function safeParseYaml(raw: string, sourcePath: string): unknown {
 }
 
 export function addLadder(workspacePath: string, sourceFilePath: string): string {
-  const raw = readFileSync(sourceFilePath, "utf-8");
+  const raw = readTextFile(sourceFilePath);
   const parsed = safeParseYaml(raw, sourceFilePath);
   validateLadderShape(parsed, sourceFilePath);
 
@@ -85,7 +86,7 @@ export function loadLadder(workspacePath: string, filename: string): Ladder {
   if (!existsSync(path)) {
     throw new LadderNotFoundError(filename, listLadders(workspacePath));
   }
-  const raw = readFileSync(path, "utf-8");
+  const raw = readTextFile(path);
   const parsed = safeParseYaml(raw, path);
   validateLadderShape(parsed, path);
   return parsed;

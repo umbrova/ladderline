@@ -1,8 +1,8 @@
-import { loadPerson, isTracked } from "./people.js";
+import { resolvePerson } from "./people.js";
 import { loadLadder } from "./ladder.js";
 import { listCycles } from "./cycles.js";
-import { listNotes } from "./notes.js";
-import { PersonNotTrackedError, CycleNotFoundError, EmptyCaseError } from "./errors.js";
+import { readPersonNotes, type NoteProblem } from "./notes.js";
+import { CycleNotFoundError, EmptyCaseError } from "./errors.js";
 
 export interface CaseSection {
   tagId: string;
@@ -13,6 +13,8 @@ export interface CaseSection {
 }
 
 export interface CaseData {
+  /** The person's ID (their folder name), used for the case file name. */
+  personId: string;
   personName: string;
   ladderName: string;
   cycleName: string;
@@ -20,16 +22,17 @@ export interface CaseData {
   cycleEnd: string;
   sections: CaseSection[];
   totalNotes: number;
+  /** Note files left out because they can't be used: shown as warnings, never silently dropped. */
+  warnings: NoteProblem[];
 }
 
 export function buildCaseData(
   workspacePath: string,
-  personName: string,
+  personRefOrName: string,
   cycleName: string
 ): CaseData {
-  if (!isTracked(workspacePath, personName)) {
-    throw new PersonNotTrackedError(personName);
-  }
+  const person = resolvePerson(workspacePath, personRefOrName);
+  const personName = person.record.name;
 
   const cycles = listCycles(workspacePath);
   const cycle = cycles.find((c) => c.name === cycleName);
@@ -37,14 +40,12 @@ export function buildCaseData(
     throw new CycleNotFoundError(cycleName, cycles.map((c) => c.name));
   }
 
-  const person = loadPerson(workspacePath, personName);
-  const ladder = loadLadder(workspacePath, person.ladder);
-  const allNotes = listNotes(workspacePath, personName).filter(
-    (n) => n.frontmatter.cycle === cycleName && n.frontmatter.tag
-  );
+  const ladder = loadLadder(workspacePath, person.record.ladder);
+  const { notes, problems } = readPersonNotes(workspacePath, person);
+  const allNotes = notes.filter((n) => n.frontmatter.cycle === cycleName && n.frontmatter.tag);
 
   if (allNotes.length === 0) {
-    throw new EmptyCaseError(personName, cycleName);
+    throw new EmptyCaseError(personName, cycleName, problems);
   }
 
   const sections: CaseSection[] = ladder.competencies.map((c) => ({
@@ -59,6 +60,7 @@ export function buildCaseData(
   }));
 
   return {
+    personId: person.id,
     personName,
     ladderName: ladder.ladder,
     cycleName,
@@ -66,6 +68,7 @@ export function buildCaseData(
     cycleEnd: cycle.end,
     sections,
     totalNotes: allNotes.length,
+    warnings: problems,
   };
 }
 

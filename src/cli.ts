@@ -13,9 +13,12 @@ import { runNotagList } from "./commands/notag.js";
 import { runExport } from "./commands/export.js";
 import { runImport } from "./commands/import.js";
 import { runDashboard } from "./commands/dashboard.js";
+import { runRepair } from "./commands/repair.js";
+import { closePrompts } from "./commands/prompt.js";
 import { findWorkspaceRoot } from "./core/workspace.js";
 import { buildStalenessNudgeText } from "./core/insights.js";
-import { printInfo } from "./commands/output.js";
+import { legacyLeftoverHint } from "./core/repair.js";
+import { printInfo, printWarning } from "./commands/output.js";
 
 // package.json sits one level above both src/cli.ts and dist/cli.js, and npm
 // always ships it with an installed package, so this works in all three cases.
@@ -34,6 +37,11 @@ program.hook("preAction", (thisCommand, actionCommand) => {
   if (actionCommand.name() === "init") return;
   try {
     const workspace = findWorkspaceRoot();
+    // Only point to repair; never change anything here.
+    if (actionCommand.name() !== "repair") {
+      const hint = legacyLeftoverHint(workspace);
+      if (hint) printWarning(`${hint}\n`);
+    }
     const nudge = buildStalenessNudgeText(workspace);
     if (nudge) printInfo(`${nudge}\n`);
   } catch {
@@ -78,13 +86,14 @@ program
   .description("Start tracking a person")
   .requiredOption("--ladder <file>", "which registered ladder applies to this person")
   .requiredOption("--as <relationship>", "report | self | mentee | cross-team | peer")
-  .action((name: string, options: { ladder: string; as: string }) => {
+  .option("--id <id>", "choose the person's ID (their folder name), e.g. for a second person with the same name")
+  .action((name: string, options: { ladder: string; as: string; id?: string }) => {
     runTrack(name, options);
   });
 
 program
-  .command("untrack <name>")
-  .description("Stop tracking a person (archives by default, --purge to delete permanently)")
+  .command("untrack <person>")
+  .description("Stop tracking a person, by name or id:<id> (archives by default, --purge to delete permanently)")
   .option("--purge", "permanently delete all data for this person, asks twice to confirm")
   .action(async (name: string, options: { purge?: boolean }) => {
     await runUntrack(name, options);
@@ -93,7 +102,7 @@ program
 program
   .command("note <text>")
   .description("Log a single evidence note against a tracked person")
-  .requiredOption("--person <name>", "the tracked person this note is about")
+  .requiredOption("--person <person>", "the tracked person: a name, or id:<id>")
   .option("--tag <id>", "a competency id from the person's ladder")
   .option("--notag", "save without a tag, for something not yet mapped to a competency")
   .option("--date <date>", "YYYY-MM-DD, defaults to today")
@@ -104,7 +113,7 @@ program
 program
   .command("note-delete")
   .description("Delete a single note (always confirms first)")
-  .requiredOption("--person <name>", "the tracked person this note belongs to")
+  .requiredOption("--person <person>", "the tracked person: a name, or id:<id>")
   .requiredOption("--date <date>", "YYYY-MM-DD")
   .option("--tag <id>", "the tag on the note to delete")
   .option("--notag", "delete a notag entry instead of a tagged one")
@@ -139,8 +148,8 @@ cycleCmd
   });
 
 program
-  .command("case [name]")
-  .description("Assemble a case for one person, or all tracked people with --all")
+  .command("case [person]")
+  .description("Assemble a case for one person (a name or id:<id>), or all tracked people with --all")
   .requiredOption("--cycle <name>", "which defined cycle to pull notes from")
   .option("--format <format>", "docx (default) or md", "docx")
   .option("--all", "generate for every tracked person (optionally filtered with --as)")
@@ -160,7 +169,7 @@ const notagCmd = program.command("notag").description("Manage untagged notes");
 notagCmd
   .command("list")
   .description("List notag entries, optionally for one person")
-  .option("--person <name>", "only show notag entries for this person")
+  .option("--person <person>", "only show notag entries for this person (a name or id:<id>)")
   .action((options: { person?: string }) => {
     runNotagList(options);
   });
@@ -168,7 +177,7 @@ notagCmd
 program
   .command("export")
   .description("Zip the workspace (or a filtered slice of it) for backup or sharing")
-  .option("--person <name>", "only export this person's notes")
+  .option("--person <person>", "only export this person's notes (a name or id:<id>)")
   .option("--cycle <name>", "only export notes from this cycle, across everyone")
   .option("--since <date>", "only export notes logged on or after this date (YYYY-MM-DD)")
   .action((options: { person?: string; cycle?: string; since?: string }) => {
@@ -184,6 +193,13 @@ program
   });
 
 program
+  .command("repair")
+  .description("Move files that 0.1.x left outside a person's folder into the right person's folder")
+  .action(async () => {
+    await runRepair();
+  });
+
+program
   .command("dashboard")
   .description("Launch the local web dashboard")
   .option("--port <port>", "port to listen on", "4200")
@@ -191,4 +207,5 @@ program
     runDashboard(options);
   });
 
-program.parse(process.argv);
+await program.parseAsync(process.argv);
+closePrompts();

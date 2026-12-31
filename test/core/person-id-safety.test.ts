@@ -20,11 +20,13 @@ describe("person IDs that would point at the wrong folder", () => {
     rmSync(testDir, { recursive: true, force: true });
   });
 
+  // 0.2.0: "प्रिया" now has a real ID (letters from any script), so this uses
+  // a name made only of punctuation, which still gives an empty ID.
   it("refuses to track a name whose ID would be empty, and writes nothing to the workspace root", () => {
-    expect(() => trackPerson(workspace, "प्रिया", { ladder: "generic-ic-ladder.yaml", as: "report" })).toThrow(
+    expect(() => trackPerson(workspace, "!!!", { ladder: "generic-ic-ladder.yaml", as: "report" })).toThrow(
       LadderlineError
     );
-    expect(() => trackPerson(workspace, "प्रिया", { ladder: "generic-ic-ladder.yaml", as: "report" })).toThrow(
+    expect(() => trackPerson(workspace, "!!!", { ladder: "generic-ic-ladder.yaml", as: "report" })).toThrow(
       /folder name/
     );
     expect(existsSync(join(workspace, "person.yaml"))).toBe(false);

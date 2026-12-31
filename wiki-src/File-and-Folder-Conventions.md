@@ -24,10 +24,12 @@ ladderline/
 
 | What | Rule | Example |
 |---|---|---|
-| Person folder name | kebab-case slug of the display name, from its letters `a–z` and digits `0–9`; a name that gives an empty slug, `ladders` or `archived` can't be tracked | `"John Doe"` → `john-doe/` |
+| Person folder name (the person's **ID**) | the name in NFC, lowercased, keeping letters, marks and digits from any script and turning everything else into `-`; at most 60 characters, never cutting a letter from its marks; `-2`, `-3`... if the ID is taken (archived IDs included); empty IDs, `ladders`, `archived` and Windows device names (`con`, `nul`, `aux`, `prn`, `com1`–`com9`, `lpt1`–`lpt9`) can't be used; `track --id` picks one by hand | `"John Doe"` → `john-doe/`, `"प्रिया"` → `प्रिया/` |
 | Note filename | `<date>-<tag>.md`; if a second note shares the same date+tag, append `-2`, `-3`, etc. | `2026-02-10-technical-direction.md`, `2026-02-10-technical-direction-2.md` |
 | Tag IDs | kebab-case (see [[Naming-Conventions]]) | `technical-direction`, not `technical_direction` |
 | Cycle names | `<year>-Q<n>` recommended; any single safe folder name is accepted (no `/ \ : * ? " < > \|`, not only dots, no trailing dot or space), since it becomes a folder under `cases/` | `2026-Q1` |
+
+**The folder name is the ID.** Ladderline finds people by reading the folders and each `person.yaml`, never by rebuilding an ID from the name, and it never renames a folder. Folders made by 0.1.x keep their old IDs (`"José"` stays in `jos/`). IDs are compared in NFC and ignoring case, as Windows and macOS do for folder names, so `Priya/` and `priya/` count as the same ID. Two people can share a name; their IDs tell them apart.
 
 The **filename is a convenience for browsing on disk** — the frontmatter inside each file is the actual source of truth. Renaming a note file doesn't change what it means to Ladderline; editing its frontmatter does.
 
@@ -72,6 +74,10 @@ after her RFC review.
 
 A note with no tag (a **notag**) simply omits the `tag` field entirely rather than setting it to an empty string or placeholder.
 
+`person:` holds the person's ID. Ladderline decides whose note it is by the folder it's in, not by this field.
+
+Notes, `person.yaml` and `cycles.yaml` may use Windows line endings (CRLF) and may start with a byte-order mark (BOM), as some Windows editors save them.
+
 ## Manual editing is explicitly supported
 
 Hand-creating or hand-editing a note file — in Obsidian, in any text editor, however — is a first-class way to use Ladderline, not a workaround. The tool reads any `.md` file with valid frontmatter in a person's folder, regardless of how it was created.
@@ -82,6 +88,10 @@ Malformed hand-edits (a missing field, a typo'd tag) must **surface as a visible
 ⚠ john-doe/2026-02-10-technical-direction.md has an unrecognized tag
   "technica-direction". Did you mean: technical-direction?
 ```
+
+A note is flagged like this when its frontmatter is missing, never closed or isn't valid YAML, when its date is missing or isn't a real `YYYY-MM-DD` date, or when its tag isn't on the person's ladder. A flagged note is left out of cases and counts, but it is never hidden: `case` and `notag list` print the warning, and the dashboard shows a warning banner and lists the note in the Notes tab, marked with its problem and file name. One bad file never stops the others from being read.
+
+The same goes for a broken `person.yaml` or a missing or broken ladder: a warning appears for that person only, and everyone else works as normal. `case --all`, `notag list`, `export` and the dashboard report a broken `person.yaml`, and naming that person in a command says their file is broken.
 
 ## Deleting files manually needs no explicit resync
 

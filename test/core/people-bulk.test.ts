@@ -29,7 +29,7 @@ describe("listTrackedPeople", () => {
     const people = listTrackedPeople(workspace);
     expect(people).toHaveLength(2);
     expect(people.map((p) => p.record.name).sort()).toEqual(["Devesh Kumar", "Sarah Chen"]);
-    expect(people.every((p) => p.slug !== "ladders")).toBe(true);
+    expect(people.every((p) => p.id !== "ladders")).toBe(true);
   });
 
   it("can be filtered by relationship, same as --as does", () => {
