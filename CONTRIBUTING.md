@@ -19,6 +19,13 @@ npm test
 
 Ladderline's whole value rests on **never inventing, never losing evidence** — cases are assembled only from what was actually logged, gaps are shown honestly, and nothing is auto-summarized or scored. If a contribution touches the case builder, the Insights tab, or anything evidence-related, this is the test to apply: does it stay strictly descriptive/extractive, or does it start making a judgment the tool has no business making?
 
+## After each release
+
+The GitHub wiki is a separate repository, and nothing updates it automatically. After each release, copy these to the top folder of the wiki repository (`ladderline.wiki.git`), then commit and push there:
+
+- `wiki-src/*.md`
+- `docs/screenshots/dashboard-*.png`
+
 ## Questions
 
 Open a Discussion — no need to have a fully-formed idea before asking.

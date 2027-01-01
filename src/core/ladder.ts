@@ -4,12 +4,13 @@ import { load as parseYaml } from "js-yaml";
 import {
   InvalidLadderFileError,
   LadderAlreadyExistsError,
+  LadderFileMissingError,
   LadderNotFoundError,
   LadderInUseError,
   LadderLocationError,
 } from "./errors.js";
 import { listTrackedPeople } from "./people.js";
-import { readTextFile } from "./text.js";
+import { firstLineOf, readTextFile } from "./text.js";
 import { isDirectChildFolder } from "./safe-path.js";
 
 export interface Competency {
@@ -24,12 +25,41 @@ export interface Ladder {
   competencies: Competency[];
 }
 
+/** The ladder files in ladders/, broken ones included. */
 export function listLadders(workspacePath: string): string[] {
   const laddersDir = join(workspacePath, "ladders");
   if (!existsSync(laddersDir)) return [];
   return readdirSync(laddersDir)
     .filter((f) => f.endsWith(".yaml") && statSync(join(laddersDir, f), { throwIfNoEntry: false })?.isFile())
+    .filter((f) => !isLeftoverPersonFile(join(laddersDir, f)))
     .sort();
+}
+
+/** 0.1.x could leave someone's person.yaml in ladders/ (see repair.ts). It isn't a ladder, not even a broken one. */
+function isLeftoverPersonFile(path: string): boolean {
+  return basename(path).toLowerCase() === "person.yaml" && problemWith(path) !== undefined;
+}
+
+/** Why a file can't be used as a ladder, or undefined if it can. */
+function problemWith(path: string): string | undefined {
+  try {
+    validateLadderShape(safeParseYaml(readTextFile(path), path), path);
+    return undefined;
+  } catch (err) {
+    return err instanceof InvalidLadderFileError ? err.reason : firstLineOf(err);
+  }
+}
+
+/** The ladders that can be used, and the files in ladders/ that are broken. */
+export function checkLadders(workspacePath: string): { usable: string[]; broken: Array<{ file: string; message: string }> } {
+  const usable: string[] = [];
+  const broken: Array<{ file: string; message: string }> = [];
+  for (const file of listLadders(workspacePath)) {
+    const problem = problemWith(join(workspacePath, "ladders", file));
+    if (problem === undefined) usable.push(file);
+    else broken.push({ file: `ladders/${file}`, message: `isn't a valid ladder file: ${problem}` });
+  }
+  return { usable, broken };
 }
 
 /**
@@ -85,6 +115,9 @@ function safeParseYaml(raw: string, sourcePath: string): unknown {
 }
 
 export function addLadder(workspacePath: string, sourceFilePath: string): string {
+  const stats = statSync(sourceFilePath, { throwIfNoEntry: false });
+  if (!stats || stats.isDirectory()) throw new LadderFileMissingError(sourceFilePath, stats !== undefined);
+
   const raw = readTextFile(sourceFilePath);
   const parsed = safeParseYaml(raw, sourceFilePath);
   validateLadderShape(parsed, sourceFilePath);
@@ -120,14 +153,7 @@ export interface LadderHint {
 
 /** A ladder for hints that really exists in this workspace. Files that aren't usable ladders don't count. */
 export function ladderHint(workspacePath: string): LadderHint {
-  const usable = listLadders(workspacePath).filter((file) => {
-    try {
-      loadLadder(workspacePath, file);
-      return true;
-    } catch {
-      return false;
-    }
-  });
+  const { usable } = checkLadders(workspacePath);
   if (usable.length === 1) {
     const [file] = usable;
     return { file, arg: /^[\p{L}\p{M}\p{N}._-]+$/u.test(file) ? file : `"${file}"` };
