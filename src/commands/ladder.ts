@@ -1,17 +1,18 @@
 import { findWorkspaceRoot } from "../core/workspace.js";
-import { listLadders, addLadder, removeLadder } from "../core/ladder.js";
-import { printSuccess, printErrorAndSetExitCode } from "./output.js";
+import { checkLadders, addLadder, removeLadder } from "../core/ladder.js";
+import { printFileWarnings, printSuccess, printErrorAndSetExitCode } from "./output.js";
 
 export function runLadderList(): void {
   try {
     const workspace = findWorkspaceRoot();
-    const ladders = listLadders(workspace);
-    if (ladders.length === 0) {
+    const { usable, broken } = checkLadders(workspace);
+    if (usable.length === 0) {
       console.log("No ladders registered yet. Run: ladderline ladder add <file.yaml>");
-      return;
+    } else {
+      console.log("Registered ladders:");
+      for (const l of usable) console.log(`  - ${l}`);
     }
-    console.log("Registered ladders:");
-    for (const l of ladders) console.log(`  - ${l}`);
+    printFileWarnings(broken);
   } catch (err) {
     printErrorAndSetExitCode(err);
   }

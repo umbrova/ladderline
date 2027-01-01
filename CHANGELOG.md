@@ -4,6 +4,22 @@ All notable changes to Ladderline are documented here. Format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-01
+
+### Security
+- `import` never writes through a link that is already in the workspace, even with `--force`. Before, a file from the zip could be written outside the workspace that way. Now the command names the link and stops before writing anything.
+- Updated `adm-zip`, `js-yaml`, `body-parser`, `proxy-addr` and `qs` to versions without known security problems.
+
+### Changed
+- `import` refuses damaged or misleading zips that it accepted before, such as zips with overlapping files. Zips made by any version of `export` still import.
+
+### Fixed
+- `ladder add` with a path that doesn't exist, or that is a folder, says so instead of showing a raw error.
+- `ladder list` shows only real ladders. A `person.yaml` that 0.1.x left in `ladders/` is no longer shown, and can't be picked with `track --ladder` or deleted with `ladder remove`. A broken ladder file is shown as a warning that says what's wrong.
+- The wiki no longer describes a "staleness index", which doesn't exist.
+- The screenshots, and the wiki's dashboard tour, show the starter ladder for any role instead of the old engineering one.
+- `CONTRIBUTING.md` says how to update the GitHub wiki after each release.
+
 ## [0.2.0] - 2026-12-31
 
 ### What changes for you
@@ -105,7 +121,8 @@ If you're coming from 0.1.x:
 - Fully local — plain YAML/Markdown files, no server, no database, no telemetry
 - Gaps are shown honestly, never smoothed over
 
-[Unreleased]: https://github.com/umbrova/ladderline/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/umbrova/ladderline/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/umbrova/ladderline/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/umbrova/ladderline/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/umbrova/ladderline/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/umbrova/ladderline/compare/v0.1.0...v0.1.1

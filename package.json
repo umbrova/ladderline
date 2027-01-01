@@ -1,6 +1,6 @@
 {
   "name": "@umbrova/ladderline",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Track career-ladder evidence, locally, as it happens. A local-first CLI for managers in any department — plain files, nothing sent anywhere, nothing invented.",
   "main": "index.js",
   "scripts": {
@@ -31,7 +31,6 @@
     "node": ">=22.12.0"
   },
   "devDependencies": {
-    "@types/adm-zip": "^0.5.8",
     "@types/express": "^5.0.6",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^26.1.0",
@@ -41,12 +40,12 @@
     "vitest": "^4.1.10"
   },
   "dependencies": {
-    "adm-zip": "^0.5.18",
+    "adm-zip": "^0.7.2",
     "chalk": "^5.6.2",
     "commander": "^15.0.0",
     "docx": "^9.7.1",
     "express": "^5.2.1",
-    "js-yaml": "^5.2.1"
+    "js-yaml": "^5.6.2"
   },
   "type": "module",
   "bin": {

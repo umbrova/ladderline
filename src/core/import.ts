@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { crc32, inflateRawSync } from "node:zlib";
 import AdmZip from "adm-zip";
@@ -9,6 +9,7 @@ import {
   DifferentPeopleError,
   ImportTooLargeError,
   InvalidImportEntryError,
+  LinkInTheWayError,
   UnreadableZipError,
   UnsafeImportEntryError,
   type PersonClash,
@@ -117,6 +118,36 @@ function readZip(workspaceDir: string, zipPath: string): { files: IncomingFile[]
     return { path, data };
   });
   return { files, skippedGit: [...skippedGit] };
+}
+
+/**
+ * Refuses to write anywhere a link could lead. Looks at the links themselves,
+ * so one whose target is gone counts too (existsSync would call it missing).
+ * ladderline/ itself may be a link to a workspace kept somewhere else.
+ */
+function checkLinks(workspaceDir: string, files: IncomingFile[], options: { isWorkspace: boolean; force?: boolean }): void {
+  const statsOf = (path: string) => lstatSync(join(workspaceDir, path), { throwIfNoEntry: false });
+  if (!options.isWorkspace && statsOf("")?.isSymbolicLink()) throw new LinkInTheWayError("ladderline");
+
+  const realFolders = new Set<string>();
+  for (const { path, data } of [{ path: "ladders", data: undefined }, ...files]) {
+    const parts = path.split("/");
+    for (let i = 1; i <= parts.length; i++) {
+      const part = parts.slice(0, i).join("/");
+      if (realFolders.has(part)) continue;
+      const stats = statsOf(part);
+      if (stats?.isSymbolicLink()) throw new LinkInTheWayError(`ladderline/${part}`);
+      if (stats?.isDirectory()) {
+        realFolders.add(part);
+        continue;
+      }
+      // A hard link shares its content with a file that can be anywhere, so overwriting it changes both.
+      if (options.force && part === path && data && stats?.isFile() && stats.nlink > 1 && !readFileSync(join(workspaceDir, path)).equals(data)) {
+        throw new LinkInTheWayError(`ladderline/${path}`);
+      }
+      break; // nothing here yet, or a file: there's nothing further down
+    }
+  }
 }
 
 /** Refuses two entries for one file, and a name used as both a file and a folder, in the zip or on disk. */
@@ -262,6 +293,7 @@ export function importZip(targetDir: string, zipPath: string, options: { force?:
     const here = folder ? local.get(idKey(folder)) : undefined;
     return here && here.folder !== folder ? { ...f, path: here.folder + f.path.slice(folder!.length) } : f;
   });
+  checkLinks(workspaceDir, files, { isWorkspace: !createdFreshWorkspace, force: options.force });
   checkPaths(workspaceDir, files);
 
   const imported: string[] = [];

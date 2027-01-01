@@ -17,7 +17,7 @@ ladderline init --demo      # also seed an obviously-fake demo person + notes
 ---
 
 ### `ladderline ladder list`
-Shows all ladder files currently registered in the workspace.
+Shows the ladders registered in the workspace. A broken ladder file is shown as a warning, with what's wrong with it. A `person.yaml` that 0.1.x left in `ladders/` isn't a ladder, so it isn't shown.
 
 ```
 ladderline ladder list
@@ -204,6 +204,7 @@ ladderline import ladderline-export.zip --force
 - **Git's own files are never imported.** Any `.git` file or folder in the zip is skipped, and the command says so. Git runs programs it finds there, so a zip must not be able to add any.
 - **Everything is checked before anything is written.** If any check below fails, nothing is imported.
 - **Files that already exist** with the same content are left alone. If the content differs, your file is kept and the command lists what it skipped. Add `--force` to replace your files with the ones from the zip. It never asks file by file.
+- **It never writes through a link.** If a file in the zip would land on a link in the workspace, or in a folder that is a link, the command names the link and stops, even with `--force`. The `ladderline/` folder itself may be a link to a workspace you keep somewhere else.
 - **Two people are never mixed.** If an ID exists both here and in the zip but the names differ, the command lists them and stops, even with `--force`. It also stops if one of the names can't be read. To keep the zip's people apart, import it in a folder with no workspace in it or above it. If it's the same person, write their name the same way in both `person.yaml` files.
 - **Limits:** at most 20,000 files and 200 MB once unpacked. The real unpacked size is counted, not the size the zip claims.
 - Every file in the zip must sit inside its `ladderline/` folder. An entry that would land anywhere else (for example `../x`, an absolute path, or a file next to `ladderline/`) is refused, and so is a damaged file.

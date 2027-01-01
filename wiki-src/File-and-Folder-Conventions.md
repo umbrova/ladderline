@@ -103,8 +103,6 @@ The same goes for a broken `person.yaml` or a missing or broken ladder: a warnin
 
 Because nothing is cached as a second source of truth, there's nothing to desync. The dashboard, `case`, `notag list`, and the Team grid all read straight off disk on every run — a manually deleted note simply isn't there on the next read.
 
-The one exception is the small staleness index behind the Tier 1 nudges — it self-validates on every read (a fast per-entry existence check, not a full re-parse) and silently drops any entry pointing at a file that no longer exists. This only affects the nudge signal; the dashboard and case output never depend on that cache, so a bug there could at worst make a nudge briefly wrong, never cause a case to include deleted evidence.
-
 If a note is deleted while the dashboard is already open in a browser tab, the currently-rendered page doesn't auto-update (no live file-watcher in v1) — re-navigating or hitting Refresh shows the current state immediately. A real file-watcher is a reasonable v1.5 nicety, not a v1 requirement.
 
 ## Why plain files

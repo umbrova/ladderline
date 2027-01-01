@@ -32,10 +32,19 @@ export class WorkspaceNotFoundError extends LadderlineError {
 }
 
 export class InvalidLadderFileError extends LadderlineError {
-  constructor(path: string, reason: string) {
+  constructor(path: string, public reason: string) {
     super(
       `"${path}" isn't a valid ladder file: ${reason}.`,
       `A ladder needs a "ladder" name and a "competencies" list, each with an "id" and "name".`
+    );
+  }
+}
+
+export class LadderFileMissingError extends LadderlineError {
+  constructor(path: string, isFolder: boolean) {
+    super(
+      isFolder ? `"${path}" is a folder, not a ladder file.` : `There's no file at "${path}".`,
+      `Nothing was changed. Check the path, for example: ladderline ladder add company-ladder.yaml`
     );
   }
 }
@@ -398,6 +407,15 @@ export class UnreadableZipError extends LadderlineError {
 export class InvalidImportEntryError extends LadderlineError {
   constructor(entryName: string, problem: string) {
     super(`"${entryName}" ${problem}.`, `Nothing was imported.`);
+  }
+}
+
+export class LinkInTheWayError extends LadderlineError {
+  constructor(path: string) {
+    super(
+      `"${path}" is a link, and import never writes through a link, because it can lead outside the workspace.`,
+      `Nothing was imported. Replace the link with a real file or folder, or remove it, then try again.`
+    );
   }
 }
 
