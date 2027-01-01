@@ -29,26 +29,26 @@ afterEach(() => {
 const zips = () => readdirSync(ws.dir).filter((f) => f.endsWith(".zip")).sort();
 
 describe("2. export never overwrites a zip", () => {
-  it("uses -2, then -3, and prints each path", () => {
+  it("uses -2, then -3, and prints each path", async () => {
     writeFileSync(join(ws.dir, "ladderline-export.zip"), "an older backup");
-    runExport({});
-    runExport({});
+    await runExport({});
+    await runExport({});
     expect(zips()).toEqual(["ladderline-export-2.zip", "ladderline-export-3.zip", "ladderline-export.zip"]);
     expect(readFileSync(join(ws.dir, "ladderline-export.zip"), "utf8")).toBe("an older backup");
     expect(output.text()).toContain(join(process.cwd(), "ladderline-export-2.zip"));
     expect(output.text()).toContain(join(process.cwd(), "ladderline-export-3.zip"));
   });
 
-  it("does the same for a filtered export", () => {
-    runExport({ person: "Sarah Chen" });
-    runExport({ person: "Sarah Chen" });
+  it("does the same for a filtered export", async () => {
+    await runExport({ person: "Sarah Chen" });
+    await runExport({ person: "Sarah Chen" });
     expect(zips()).toEqual(["ladderline-export-sarah-chen-2.zip", "ladderline-export-sarah-chen.zip"]);
   });
 });
 
 describe("2. export refuses an invalid --since date", () => {
-  it.each(["2026-02-30", "last week", "2026-2-1", "", "../../x"])("%j", (since) => {
-    runExport({ since });
+  it.each(["2026-02-30", "last week", "2026-2-1", "", "../../x"])("%j", async (since) => {
+    await runExport({ since });
     expect(process.exitCode).toBe(1);
     expect(output.text()).toMatch(/isn't a valid --since date/);
     expect(zips()).toEqual([]);
@@ -56,19 +56,19 @@ describe("2. export refuses an invalid --since date", () => {
 });
 
 describe("export says what is and isn't in the zip", () => {
-  it("a broken person.yaml is included in a full export, and left out of a filtered one", () => {
+  it("a broken person.yaml is included in a full export, and left out of a filtered one", async () => {
     writeFileSync(join(ws.workspace, "sarah-chen", "person.yaml"), "name: Sarah Chen\n");
-    runExport({});
+    await runExport({});
     expect(output.text()).toMatch(/sarah-chen\/person\.yaml is missing "ladder", "as".*in the zip as it is/);
     expect(output.text()).not.toMatch(/left out/);
     output.clear();
-    runExport({ since: "2026-01-01" });
+    await runExport({ since: "2026-01-01" });
     expect(output.text()).toMatch(/sarah-chen\/person\.yaml is missing.*left out/);
   });
 
-  it("a cycle name that isn't a folder name can't write the zip somewhere else", () => {
+  it("a cycle name that isn't a folder name can't write the zip somewhere else", async () => {
     mkdirSync(join(ws.dir, "ladderline-export-x"));
-    runExport({ cycle: "x/../../escaped" });
+    await runExport({ cycle: "x/../../escaped" });
     expect(process.exitCode).toBe(1);
     expect(existsSync(join(ws.dir, "escaped.zip"))).toBe(false);
   });

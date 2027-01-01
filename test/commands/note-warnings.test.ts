@@ -56,25 +56,25 @@ describe("9. bad notes are reported by case and notag list", () => {
     ]);
   });
 
-  it("notag list prints the warnings next to the notag entries", () => {
-    runNotagList({});
+  it("notag list prints the warnings next to the notag entries", async () => {
+    await runNotagList({});
     expect(printed()).toMatch(/Ran the incident review/);
     expect(printed()).toMatch(/sarah-chen\/2026-02-17-plain\.md/);
-    runNotagList({ person: "José" });
+    await runNotagList({ person: "José" });
     expect(process.exitCode).toBeUndefined();
   });
 });
 
 describe("4. an unknown person is an error in notag list and export too", () => {
-  it("notag list --person with an unknown name fails with a suggestion", () => {
-    runNotagList({ person: "Sara Chen" });
+  it("notag list --person with an unknown name fails with a suggestion", async () => {
+    await runNotagList({ person: "Sara Chen" });
     expect(process.exitCode).toBe(1);
     expect(printed()).toMatch(/"Sara Chen" isn't tracked/);
     expect(printed()).toMatch(/Did you mean: Sarah Chen/);
   });
 
-  it("export --person with an unknown name fails and writes no zip", () => {
-    runExport({ person: "Nobody" });
+  it("export --person with an unknown name fails and writes no zip", async () => {
+    await runExport({ person: "Nobody" });
     expect(process.exitCode).toBe(1);
     expect(readdirSync(ws.dir).filter((f) => f.endsWith(".zip"))).toEqual([]);
   });
@@ -82,15 +82,15 @@ describe("4. an unknown person is an error in notag list and export too", () => 
   it("export and case name files after the folder ID, not the typed name", async () => {
     trackPerson(ws.workspace, "Priya", { ladder: LADDER, as: "report", id: "priya-mobile" });
     addNote(ws.workspace, "id:priya-mobile", { tag: "mentorship", date: "2026-02-18", text: "Mobile Priya." });
-    runExport({ person: "id:priya-mobile" });
+    await runExport({ person: "id:priya-mobile" });
     expect(readdirSync(ws.dir).filter((f) => f.endsWith(".zip"))).toEqual(["ladderline-export-priya-mobile.zip"]);
     await runCase("id:priya-mobile", { cycle: "2026-Q1", format: "md" });
     expect(existsSync(join(ws.dir, "cases", "2026-Q1", "priya-mobile.md"))).toBe(true);
   });
 
-  it("an ambiguous person changes nothing and lists both", () => {
+  it("an ambiguous person changes nothing and lists both", async () => {
     trackPerson(ws.workspace, "Priya", { ladder: LADDER, as: "report", id: "priya-mobile" });
-    runExport({ person: "Priya" });
+    await runExport({ person: "Priya" });
     expect(process.exitCode).toBe(1);
     expect(printed()).toMatch(/ID: priya\b/);
     expect(printed()).toMatch(/ID: priya-mobile/);

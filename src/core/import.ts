@@ -4,6 +4,7 @@ import { crc32, inflateRawSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { gitRootOf, isInside } from "./safe-path.js";
 import { exactNameKey, idKey, readPersonName } from "./people.js";
+import { keepSavedEmail } from "./person-file.js";
 import { normalizeText } from "./text.js";
 import {
   DifferentPeopleError,
@@ -262,6 +263,25 @@ function findPersonClashes(local: Map<string, PersonPlace>, incoming: Map<string
   return clashes;
 }
 
+/** A person.yaml from the zip, with the email saved here if the zip's has none (see keepSavedEmail). */
+function withSavedEmail(workspaceDir: string, file: IncomingFile): IncomingFile {
+  const folder = placeOf(file.path);
+  if (folder === undefined || pathKey(file.path) !== pathKey(posix.join(folder, "person.yaml"))) return file;
+  const dest = join(workspaceDir, file.path);
+  if (!statSync(dest, { throwIfNoEntry: false })?.isFile()) return file;
+
+  const saved = readFileSync(dest);
+  const incoming = file.data.toString("utf-8");
+  let text: string;
+  try {
+    text = keepSavedEmail(saved.toString("utf-8"), incoming);
+  } catch {
+    throw new InvalidImportEntryError(`ladderline/${file.path}`, "can't be read, so the email you saved for this person can't be kept in it");
+  }
+  if (text === incoming) return file;
+  return { ...file, data: text === saved.toString("utf-8") ? saved : Buffer.from(text, "utf-8") };
+}
+
 // ---------------------------------------------------------------------------
 // Importing
 // ---------------------------------------------------------------------------
@@ -270,7 +290,8 @@ function findPersonClashes(local: Map<string, PersonPlace>, incoming: Map<string
  * Restores a zip into targetDir/ladderline, or merges it into the workspace
  * there. The whole zip is read and checked first, so if anything is wrong,
  * nothing is written. A file that already exists with different content is
- * kept, unless `force`; two different people are never merged, even then.
+ * kept, unless `force`. Even then, two different people are never merged, and
+ * a person.yaml with no email never removes the one saved here.
  */
 export function importZip(targetDir: string, zipPath: string, options: { force?: boolean }): ImportResult {
   const workspaceDir = resolve(targetDir, "ladderline");
@@ -293,6 +314,7 @@ export function importZip(targetDir: string, zipPath: string, options: { force?:
     const here = folder ? local.get(idKey(folder)) : undefined;
     return here && here.folder !== folder ? { ...f, path: here.folder + f.path.slice(folder!.length) } : f;
   });
+  files = files.map((f) => withSavedEmail(workspaceDir, f));
   checkLinks(workspaceDir, files, { isWorkspace: !createdFreshWorkspace, force: options.force });
   checkPaths(workspaceDir, files);
 

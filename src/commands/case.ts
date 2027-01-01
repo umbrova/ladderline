@@ -2,10 +2,11 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { findWorkspaceRoot } from "../core/workspace.js";
 import { buildCaseData, formatCaseAsMarkdown, buildPromptText, type CaseData, type UntaggedNotes } from "../core/case.js";
-import { assertValidRelationship, listPeople, personRef, resolvePerson } from "../core/people.js";
+import { assertValidRelationship, listPeople, personRef } from "../core/people.js";
 import { listCycles, assertSafeCycleName } from "../core/cycles.js";
 import { isDirectChildFolder } from "../core/safe-path.js";
 import { CycleNotFoundError, EmptyCaseError, InvalidCaseFormatError, InvalidCycleNameError, LadderlineError, NothingMatchedError } from "../core/errors.js";
+import { pickPerson } from "./pick-person.js";
 import { printSuccess, printWarning, printErrorAndSetExitCode, printFileWarnings } from "./output.js";
 
 const CASE_FORMATS = ["docx", "md"] as const;
@@ -94,12 +95,12 @@ export async function runCase(personName: string, options: CaseOptions): Promise
     if (options.as !== undefined) assertValidRelationship(options.as);
     const workspace = findWorkspaceRoot();
 
-    if (options.all) {
-      const cycles = listCycles(workspace);
-      if (!cycles.some((c) => c.name === options.cycle)) {
-        throw new CycleNotFoundError(options.cycle, cycles.map((c) => c.name));
-      }
+    const cycles = listCycles(workspace);
+    if (!cycles.some((c) => c.name === options.cycle)) {
+      throw new CycleNotFoundError(options.cycle, cycles.map((c) => c.name));
+    }
 
+    if (options.all) {
       const listed = listPeople(workspace);
       // Reported whatever --as says: a broken file may not show the relationship.
       printFileWarnings(listed.warnings);
@@ -144,13 +145,15 @@ export async function runCase(personName: string, options: CaseOptions): Promise
       return;
     }
 
+    const person = await pickPerson(workspace, personName);
+    if (!person) return;
     let data: CaseData;
     try {
-      data = buildCaseData(workspace, personName, options.cycle);
+      data = buildCaseData(workspace, personRef(person), options.cycle);
     } catch (err) {
       if (err instanceof EmptyCaseError) {
         printFileWarnings(err.warnings);
-        printUntagged(resolvePerson(workspace, personName).record.name, options.cycle, err.untagged);
+        printUntagged(person.record.name, options.cycle, err.untagged);
       }
       throw err;
     }

@@ -30,9 +30,9 @@ describe("3. a review period that doesn't exist is an error", () => {
     expect(ws.output.text()).toContain("Did you mean: 2026-Q1?");
   });
 
-  it("even if old notes still name it after it was removed", () => {
+  it("even if old notes still name it after it was removed", async () => {
     writeFileSync(join(ws.workspace, "cycles.yaml"), "cycles: []\n");
-    runExport({ cycle: "2026-Q1" });
+    await runExport({ cycle: "2026-Q1" });
     refused(/"2026-Q1" isn't a defined cycle/);
   });
 });
@@ -52,14 +52,14 @@ describe("3. valid filters that match nothing say so, and write nothing", () => 
     ["--cycle", { cycle: "2027-Q1" }],
     ["--since", { since: "2030-01-01" }],
     ["--person and --cycle", { person: "Sarah Chen", cycle: "2027-Q1" }],
-  ])("export %s", (_label, filters) => {
-    runExport(filters);
+  ])("export %s", async (_label, filters) => {
+    await runExport(filters);
     refused(/No notes match .*no zip was written/);
   });
 
-  it("export still names someone left out because their person.yaml is broken", () => {
+  it("export still names someone left out because their person.yaml is broken", async () => {
     writeFileSync(join(ws.workspace, "sarah-chen", "person.yaml"), "name: Sarah Chen\n");
-    runExport({ cycle: "2027-Q1" });
+    await runExport({ cycle: "2027-Q1" });
     refused(/sarah-chen\/person\.yaml is missing/);
   });
 
@@ -73,9 +73,9 @@ describe("3. valid filters that match nothing say so, and write nothing", () => 
     refused(/No cases were written/);
   });
 
-  it("but one person with no notes is still a match for --person alone", () => {
+  it("but one person with no notes is still a match for --person alone", async () => {
     writeFileSync(join(ws.workspace, "cycles.yaml"), "cycles: []\n");
-    runExport({ person: "Sarah Chen" });
+    await runExport({ person: "Sarah Chen" });
     expect(zips()).toHaveLength(1);
   });
 });

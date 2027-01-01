@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Ladderline</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <div class="topbar">
-    <h1><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px; margin-right:6px;"><path d="M3 21h4v-4h4v-4h4v-4"/><path d="M15 9L21 3"/><path d="M16 3h5v5"/></svg>ladderline</h1>
+    <h1><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="icon"><path d="M3 21h4v-4h4v-4h4v-4"/><path d="M15 9L21 3"/><path d="M16 3h5v5"/></svg>ladderline</h1>
     <nav class="topbar-nav">
       <button class="tab-btn active" data-tab="person">Person</button>
       <button class="tab-btn" data-tab="grid">Team grid</button>
@@ -17,8 +18,8 @@
       <button class="tab-btn" data-tab="docs">Docs</button>
     </nav>
     <div class="topbar-right">
-      <span id="stale-banner" class="stale-banner" style="display:none;"></span>
-      <a href="https://github.com/umbrova/ladderline/wiki" target="_blank" rel="noopener" class="docs-link"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:-2px; margin-right:4px;"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
+      <span id="stale-banner" class="stale-banner" hidden></span>
+      <a href="https://github.com/umbrova/ladderline/wiki" target="_blank" rel="noopener" class="docs-link"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" class="icon"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a>
     </div>
   </div>
 
@@ -26,7 +27,7 @@
 
   <div class="tab-panel active" id="person-panel">
     <div class="layout">
-      <div class="sidebar"><div id="person-list"></div></div>
+      <nav class="sidebar" aria-label="People"><div id="person-list"></div></nav>
       <div class="main" id="main">
         <div class="empty-state-wrap">
           <div class="empty-state">Select a person to see their evidence overview.</div>
@@ -40,8 +41,8 @@
   <div class="tab-panel" id="insights-panel"></div>
   <div class="tab-panel" id="docs-panel">
     <div class="layout">
-      <div class="sidebar"><div id="docs-list"></div></div>
-      <div class="main" id="docs-content"></div>
+      <nav class="sidebar" aria-label="Docs pages"><div id="docs-list"></div></nav>
+      <div class="main" id="docs-content" tabindex="-1"></div>
     </div>
   </div>
 

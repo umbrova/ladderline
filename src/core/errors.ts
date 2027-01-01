@@ -68,29 +68,56 @@ export class LadderNotFoundError extends LadderlineError {
   }
 }
 
+/** The name belongs to someone already, and nothing given tells the two apart. */
 export class PersonAlreadyTrackedError extends LadderlineError {
-  constructor(name: string, existingId: string, exampleId: string, ladder: { arg: string; tip?: string }) {
+  constructor(name: string, existing: string, example: string, tip?: string) {
     super(
-      `"${name}" is already tracked (ID: ${existingId}). If this is a different person with the same name, add --id.`,
-      `Nothing was changed. For example: ladderline track "${name}" --id ${exampleId} --ladder ${ladder.arg} --as <relationship>${ladder.tip ? `\n  ${ladder.tip}` : ""}`
+      `"${name}" is already tracked (${existing}).`,
+      `Nothing was changed. If this is a different person, use their full name, or add --email or --about to tell them apart, for example:\n  ${example}${tip ? `\n  ${tip}` : ""}`
     );
   }
 }
 
-interface ListedPerson {
+export class InvalidEmailError extends LadderlineError {
+  constructor(email: string) {
+    super(`"${email}" isn't a valid email.`, `Nothing was changed. Use one address, for example: --email meera@example.com`);
+  }
+}
+
+export class InvalidAboutError extends LadderlineError {
+  constructor(problem: string) {
+    super(`That About line can't be used: ${problem}.`, `Nothing was changed. Keep it short, for example: --about "${ABOUT_EXAMPLE}"`);
+  }
+}
+
+export class EmailTakenError extends LadderlineError {
+  constructor(email: string, person: { name: string; id: string }) {
+    super(
+      `The email "${email}" is already used by "${person.name}" (ID: ${person.id}).`,
+      `Nothing was changed. Two people can't have the same email.`
+    );
+  }
+}
+
+/** An About line for hints, that fits any department. */
+export const ABOUT_EXAMPLE = "Team lead, Pune";
+
+export interface ListedPerson {
   id: string;
   archived?: boolean;
   record: { name: string; ladder: string };
+  /** Their About line, or else their email, if they have one. */
+  detail?: string;
   /** Their person.yaml can't be used, so there may be no ladder to show. */
   broken?: boolean;
 }
 
-/** One line per person, for messages that list several: name, ID and ladder. */
+/** One line per person, for messages that list several: name, About or email, ID and ladder. */
 export function describePeople(people: ListedPerson[]): string {
   return people
     .map((p) => {
       const detail = p.broken ? "person.yaml is broken" : `ladder: ${p.record.ladder}`;
-      return `  - ${p.record.name} — ID: ${p.archived ? `archived/${p.id}` : p.id} — ${detail}${p.archived ? " (archived)" : ""}`;
+      return `  - ${p.record.name}${p.detail ? ` — ${p.detail}` : ""} — ID: ${p.archived ? `archived/${p.id}` : p.id} — ${detail}${p.archived ? " (archived)" : ""}`;
     })
     .join("\n");
 }
@@ -99,7 +126,7 @@ export class AmbiguousPersonError extends LadderlineError {
   /** One of the matches as id:<id>, so each command can show how to type it (see pickById). */
   public exampleRef: string;
 
-  constructor(ref: string, people: ListedPerson[]) {
+  constructor(ref: string, public people: ListedPerson[]) {
     const example = people.filter((p) => !p.broken).at(-1) ?? people[people.length - 1];
     const exampleRef = `id:${example.archived ? `archived/${example.id}` : example.id}`;
     super(`"${ref}" matches ${people.length} people, so nothing was changed:\n${describePeople(people)}`, pickById(`"${exampleRef}"`));
@@ -209,13 +236,16 @@ export function findClosestMatch(input: string, options: string[]): string | und
 }
 
 export class PersonNotTrackedError extends LadderlineError {
-  constructor(name: string, extra: { closest?: string; hint?: string; ladder: { arg: string; tip?: string } }) {
+  constructor(name: string, extra: { closest?: string; hint?: string; /** Purge only: full names that start with what was typed. */ fullNames?: string[]; ladder: { arg: string; tip?: string } }) {
     const isId = name.startsWith("id:");
     const { arg, tip } = extra.ladder;
-    const base = extra.closest
+    const base = extra.fullNames?.length
+      ? `To purge someone, give their full name, for example: "${extra.fullNames[0]}"`
+      : extra.closest
       ? `Did you mean: ${extra.closest}?`
       : `Run: ladderline track "${isId ? "<name>" : name}" --ladder ${arg} --as <report|self|mentee|cross-team|peer>${tip ? `\n  ${tip}` : ""}`;
-    super(`"${name}" isn't tracked${isId ? "" : " yet"}.`, extra.hint ? `${base}\n  ${extra.hint}` : base);
+    const message = extra.fullNames?.length ? `"${name}" isn't anyone's full name.` : `"${name}" isn't tracked${isId ? "" : " yet"}.`;
+    super(message, extra.hint ? `${base}\n  ${extra.hint}` : base);
   }
 }
 

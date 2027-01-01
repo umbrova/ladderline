@@ -42,7 +42,7 @@ function fakeElement(id: string, written: string[]) {
 const hostileApi: FakeApi = (path) => {
   if (path === "/api/people") {
     return {
-      people: [{ id: ATTR_BREAK, name: `${XSS}${ATTR_BREAK}`, label: `${XSS}${ATTR_BREAK}`, ladder: XSS, as: XSS }],
+      people: [{ id: ATTR_BREAK, name: `${XSS}${ATTR_BREAK}`, label: `${XSS}${ATTR_BREAK}`, detail: XSS, ladder: XSS, as: XSS }],
       warnings: [{ file: XSS, message: XSS, suggestion: XSS }],
     };
   }
@@ -72,7 +72,7 @@ const hostileApi: FakeApi = (path) => {
   }
   if (path === "/api/notes") {
     return [
-      { personId: XSS, personName: XSS, personLabel: XSS, filename: XSS, file: XSS, tag: XSS, date: XSS, cycle: XSS, body: `${XSS}\nsecond line` },
+      { personId: XSS, personName: XSS, personLabel: XSS, filename: XSS, file: XSS, tag: XSS, tagName: XSS, date: XSS, cycle: XSS, body: `${XSS}\nsecond line` },
       { personId: XSS, personName: XSS, personLabel: XSS, filename: XSS, file: XSS, body: XSS, problem: { message: XSS, suggestion: XSS } },
     ];
   }
@@ -126,6 +126,7 @@ async function runDashboardScript(api: FakeApi, firstPersonId: string) {
   await call("loadTeamGrid");
   await call("loadNotes", { person: firstPersonId });
   await call("loadInsights");
+  await call("loadDocs");
   await call("selectDoc", XSS);
 
   return { all: written.join("\n"), written, fetched };
@@ -155,8 +156,8 @@ describe("dashboard front end escapes workspace text", () => {
 describe("7 and change 6: the dashboard front end uses IDs and shows every note", () => {
   const twoPriyas: FakeApi = (path) => {
     const people = [
-      { id: "priya", name: "Priya", label: "Priya (priya)", ladder: "l.yaml", as: "report" },
-      { id: "priya-mobile", name: "Priya", label: "Priya (priya-mobile)", ladder: "l.yaml", as: "report" },
+      { id: "priya", name: "Priya", label: "Priya (Designer, Pune)", detail: "Designer, Pune", ladder: "l.yaml", as: "report" },
+      { id: "priya-mobile", name: "Priya", label: "Priya (priya-mobile)", detail: "priya-mobile", ladder: "l.yaml", as: "report" },
       { id: "प्रिया", name: "प्रिया", label: "प्रिया", ladder: "l.yaml", as: "mentee" },
     ];
     if (path === "/api/people") {
@@ -166,29 +167,66 @@ describe("7 and change 6: the dashboard front end uses IDs and shows every note"
       const id = path.split("/")[3];
       const person = people.find((p) => p.id === id);
       if (!person) return { error: "not found" };
-      return { id, personName: person.name, label: person.label, ladderName: "L", totalNotes: 0, sections: [], problems: [] };
+      return { id, personName: person.name, label: person.label, ladderName: "L", totalNotes: 0, sections: [{ tagId: "m", tagName: "Mentorship", noteCount: 0 }], problems: [] };
     }
-    if (path === "/api/team-grid") return { tags: [], rows: people.map((p) => ({ ...p, cells: {} })) };
+    if (path === "/api/team-grid") return { tags: [{ id: "m", name: "Mentorship" }], rows: people.map((p) => ({ ...p, cells: { m: { noteCount: 0 } } })) };
     if (path === "/api/notes") {
       return [
-        { personId: "priya-mobile", personName: "Priya", personLabel: "Priya (priya-mobile)", filename: "2026-02-18-reliability.md", file: "priya-mobile/2026-02-18-reliability.md", tag: "reliability", date: "2026-02-18", body: "Good." },
-        { personId: "priya", personName: "Priya", personLabel: "Priya (priya)", filename: "2026-02-20-typo.md", file: "priya/2026-02-20-typo.md", body: "Typo note.", problem: { message: `Unknown tag "mentorshp".`, suggestion: "Did you mean: mentorship?" } },
+        { personId: "priya-mobile", personName: "Priya", personLabel: "Priya (priya-mobile)", filename: "2026-02-18-reliability.md", file: "priya-mobile/2026-02-18-reliability.md", tag: "reliability", tagName: "Reliability", date: "2026-02-18", body: "Good.", cycle: "2026-Q1" },
+        { personId: "प्रिया", personName: "प्रिया", personLabel: "प्रिया", filename: "2026-02-17-notag.md", file: "प्रिया/2026-02-17-notag.md", date: "2026-02-17", body: "Later." },
+        { personId: "priya", personName: "Priya", personLabel: "Priya (Designer, Pune)", filename: "2026-02-20-typo.md", file: "priya/2026-02-20-typo.md", body: "Typo note.", problem: { message: `Unknown tag "mentorshp".`, suggestion: "Did you mean: mentorship?" } },
       ];
     }
     if (path === "/api/insights") {
-      return { coverage: { total: 1, withEvidence: 0, percent: 0 }, goingStale: [{ personId: "priya-mobile", personName: "Priya", personLabel: "Priya (priya-mobile)", tagName: "Mentorship", daysSinceLastNote: null }], cadence: [], cycleReadiness: [] };
+      return { coverage: { total: 1, withEvidence: 0, percent: 0 }, goingStale: [{ personId: "priya-mobile", personName: "Priya", personLabel: "Priya (priya-mobile)", tagName: "Mentorship", daysSinceLastNote: null }], cadence: [{ weekStart: "2026-02-16", count: 1 }], cycleReadiness: [{ cycleName: "2026-Q1", readyCount: 0, totalPeople: 3 }] };
     }
     throw new Error(`unexpected fetch ${path}`);
   };
 
-  it("shows the ID next to people who share a name, and asks the API by ID", async () => {
+  it("shows About next to people who share a name, or the ID if that's all there is, and asks the API by ID", async () => {
     const { all, fetched } = await runDashboardScript(twoPriyas, "प्रिया");
     expect(all).toContain("Priya (priya-mobile)");
-    expect(all).toContain("Priya (priya)");
+    expect(all).toContain("Priya (Designer, Pune)");
+    expect(all).not.toContain("ID: ");
     expect(all).toContain('data-id="priya-mobile"');
     expect(all).toContain('<option value="priya-mobile"');
     expect(fetched).toContain(`/api/people/${encodeURIComponent("प्रिया")}/overview`);
     expect(fetched).toContain("/api/notes?person=" + encodeURIComponent("प्रिया"));
+  });
+
+  it("shows it under the name in the sidebar", async () => {
+    const { written } = await runDashboardScript(twoPriyas, "priya");
+    const sidebar = written.find((html) => html.includes("person-relationship"))!;
+    expect(sidebar).toMatch(/person-name">Priya<\/span>\s*<span class="person-detail">Designer, Pune<\/span>\s*<span class="person-relationship">Team member/);
+    expect(sidebar.match(/person-detail/g)).toHaveLength(2);
+  });
+
+  it("9. uses the dashboard's own words", async () => {
+    const { all, written } = await runDashboardScript(twoPriyas, "priya");
+    const notesTab = written.find((html) => html.includes('class="filters"'))!;
+    expect(notesTab).toContain("2026-02-18</strong> — Priya (priya-mobile) — Reliability");
+    expect(notesTab).toContain("2026-02-17</strong> — प्रिया — No skill yet");
+    expect(notesTab).toContain("/> No skill yet</label>");
+    expect(notesTab).toMatch(/>Skill<[\s\S]*>Review period</);
+    expect(written.find((html) => html.includes('class="grid"'))).toMatch(/cell-count zero">None</);
+    expect(all).toContain("Review period readiness");
+    // The words these replaced, as visible text (not in a command, a class or a file name).
+    const text = all.replace(/<code[\s\S]*?<\/code>/g, "").replace(/<[^>]*>/g, "\n");
+    expect(text).not.toMatch(/\b(report|notag only|\(notag\)|Tag|tag-slots|Cycle|cycles)\b/);
+  });
+
+  it("people, notes and docs pages are real buttons and links, so the keyboard and screen readers can use them", async () => {
+    const { written, all } = await runDashboardScript(twoPriyas, "priya");
+    expect(written.find((html) => html.includes("person-relationship"))!.match(/<button type="button" class="person-item" data-id="[^"]+">/g)).toHaveLength(3);
+    const notesTab = written.find((html) => html.includes('class="filters"'))!;
+    expect(notesTab.match(/<button type="button" class="note-row-summary" aria-expanded="false" aria-controls="note-\d+">/g)).toHaveLength(2);
+    // A note with a problem starts open.
+    expect(notesTab.match(/<button type="button" class="note-row-summary" aria-expanded="true" aria-controls="note-\d+">/g)).toHaveLength(1);
+    for (const [, id] of notesTab.matchAll(/aria-controls="([^"]+)"/g)) expect(notesTab).toContain(`id="${id}"`);
+    const docs = written.find((html) => html.includes("data-doc="))!;
+    expect(docs.match(/<a href="#docs\/[\w-]+" class="person-item" data-doc="[\w-]+">/g)).toHaveLength(4);
+    // A button may only contain text-level elements.
+    for (const [, inside] of all.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)) expect(inside).not.toMatch(/<(p|div)\b/);
   });
 
   it("lists a bad note in the Notes tab, marked with its problem and file name", async () => {

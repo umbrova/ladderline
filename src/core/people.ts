@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { load as parseYaml, dump as dumpYaml } from "js-yaml";
 import {
@@ -15,11 +15,15 @@ import {
   PersonIdTakenError,
   BrokenPersonFileError,
   IdPrefixNameError,
+  EmailTakenError,
+  ABOUT_EXAMPLE,
+  type ListedPerson,
   findClosestMatch,
 } from "./errors.js";
 import { ladderHint, listLadders, loadLadder, type LadderHint } from "./ladder.js";
 import { isDirectChildFolder } from "./safe-path.js";
 import { readTextFile, firstLineOf } from "./text.js";
+import { emailKey, isEmail, parseAbout, parseEmail, readTextField, setPersonFields, type PersonChanges } from "./person-file.js";
 import { legacyLeftoverHint } from "./repair.js";
 
 export const VALID_RELATIONSHIPS = ["report", "self", "mentee", "cross-team", "peer"] as const;
@@ -33,6 +37,10 @@ export interface PersonRecord {
   name: string;
   ladder: string;
   as: Relationship;
+  /** Optional. Never put in a case, a prompt file or a filtered export. */
+  email?: string;
+  /** Optional: one short line, like "Designer, Pune". */
+  about?: string;
 }
 
 /**
@@ -54,6 +62,8 @@ export interface PersonWarning {
   file: string;
   message: string;
   suggestion?: string;
+  /** The same in the dashboard's words, where they differ. */
+  onDashboard?: { message: string; suggestion?: string };
 }
 
 /** Someone whose folder has a person.yaml that can't be used. */
@@ -142,6 +152,16 @@ function looseNameKey(name: string): string {
   return nameToWords(name);
 }
 
+export function isSameName(a: string, b: string): boolean {
+  return exactNameKey(a) === exactNameKey(b);
+}
+
+/** True if two names have a whole word in common: "Demo Person" and "demo Rao", but not "Demography". */
+export function sharesWord(a: string, b: string): boolean {
+  const words = new Set(nameToWords(a).split("-").filter(Boolean));
+  return nameToWords(b).split("-").some((word) => words.has(word));
+}
+
 // ---------------------------------------------------------------------------
 // Reading people from disk
 // ---------------------------------------------------------------------------
@@ -199,7 +219,16 @@ function readPersonFolder(parentDir: string, folder: string, archived: boolean, 
       },
     };
   }
-  return { person: { id: folder, dir, archived, record: { name: d.name as string, ladder: d.ladder as string, as: d.as as Relationship } } };
+  const email = readTextField(d.email);
+  const about = readTextField(d.about);
+  const record: PersonRecord = {
+    name: d.name as string,
+    ladder: d.ladder as string,
+    as: d.as as Relationship,
+    ...(email ? { email } : {}),
+    ...(about ? { about } : {}),
+  };
+  return { person: { id: folder, dir, archived, record } };
 }
 
 function folderNames(dir: string): string[] {
@@ -277,38 +306,68 @@ export function personRef(person: Person): string {
   return person.archived ? `id:archived/${person.id}` : `id:${person.id}`;
 }
 
-/** "Priya", or "Priya (priya-mobile)" when another active person has exactly the same name. */
-export function personLabels(people: Person[]): Map<string, string> {
-  const counts = new Map<string, number>();
-  for (const p of people) counts.set(exactNameKey(p.record.name), (counts.get(exactNameKey(p.record.name)) ?? 0) + 1);
-  return new Map(people.map((p) => [p.id, (counts.get(exactNameKey(p.record.name)) ?? 0) > 1 ? `${p.record.name} (${p.id})` : p.record.name]));
-}
+const sameName = (a: Person, b: Person) => exactNameKey(a.record.name) === exactNameKey(b.record.name);
+const isSamePerson = (a: Person, b: Person) => a.id === b.id && a.archived === b.archived;
 
 /**
- * Finds exactly one person from what was typed: a name, or id:<id>. Names
- * match loosely (case, spaces, dashes and punctuation are ignored), but an
- * exact name match wins over a loose one. More than one match is an error
- * that lists them all; so is no match. Only active people are searched,
- * unless includeArchived (used by purge alone); archived people are then
- * also reachable as id:archived/<id>. People whose person.yaml is broken are
- * matched too, so the error says that instead of "isn't tracked", and a name
- * they share with someone else is never quietly taken to mean the other person.
+ * What tells a person apart from others with the same name: their About line,
+ * or else their email. Undefined if they have neither (or only an About line
+ * that a namesake has too), so only their ID does.
  */
-export function resolvePerson(
+export function personDetail(person: Person, among: Person[]): string | undefined {
+  const { about, email } = person.record;
+  const shared = about !== undefined && among.some((p) => !isSamePerson(p, person) && sameName(p, person) && exactNameKey(p.record.about ?? "") === exactNameKey(about));
+  return shared ? email : (about ?? email);
+}
+
+/** What to show with a name, for people who share theirs with another active person: see personDetail, or else the ID. */
+export function namesakeDetails(people: Person[]): Map<string, string> {
+  const shared = people.filter((p) => people.some((other) => !isSamePerson(p, other) && sameName(p, other)));
+  return new Map(shared.map((p) => [p.id, personDetail(p, people) ?? p.id]));
+}
+
+/** "Priya", or "Priya (Designer, Pune)" when another active person has exactly the same name. */
+export function personLabels(people: Person[]): Map<string, string> {
+  const details = namesakeDetails(people);
+  return new Map(people.map((p) => [p.id, details.has(p.id) ? `${p.record.name} (${details.get(p.id)})` : p.record.name]));
+}
+
+/** A person as shown in a list of several. */
+export function listedPerson(person: Person, among: Person[]): ListedPerson {
+  return { id: person.id, archived: person.archived, record: person.record, detail: personDetail(person, among) };
+}
+
+/** How what was typed led to a person: id:<id>, their whole name, their email, or the first words of their name. */
+export type MatchedBy = "id" | "name" | "email" | "partial";
+
+/**
+ * Finds exactly one person from what was typed: id:<id>, a name, an email, or
+ * the first words of a name ("Meera" for Meera Joshi). Names match loosely
+ * (case, spaces, dashes and punctuation are ignored), but an exact match wins
+ * over a loose one, and both win over the first words. More than one match is
+ * an error that lists them all; so is no match. Only active people are
+ * searched, unless includeArchived. That is for purge alone, which finds
+ * archived people too (also as id:archived/<id>) but never by part of a name.
+ * People whose person.yaml is broken are matched too, so the error says that
+ * instead of "isn't tracked", and a name they share with someone else is never
+ * quietly taken to mean the other person.
+ */
+export function matchPerson(
   workspacePath: string,
   ref: string,
   options: { includeArchived?: boolean; /** false inside repair itself */ repairHint?: boolean } = {}
-): Person {
+): { person: Person; by: MatchedBy } {
   const { people, broken } = listPeople(workspacePath, { includeArchived: options.includeArchived });
   const candidates: Candidate[] = [
-    ...people.map((person) => ({ id: person.id, archived: person.archived, name: person.record.name, person })),
+    ...people.map((person) => ({ id: person.id, archived: person.archived, name: person.record.name, detail: personDetail(person, people), person })),
     ...broken.map((b) => ({ id: b.id, archived: b.archived, name: b.name, broken: b })),
   ];
   const named = candidates.filter((c): c is Candidate & { name: string } => c.name !== undefined);
-  const notTracked = (known: string[], query: string) =>
+  const notTracked = (known: string[], query: string, fullNames?: string[]) =>
     new PersonNotTrackedError(ref, {
       ladder: ladderHint(workspacePath),
       closest: findClosestMatch(query, [...new Set(known)]),
+      fullNames,
       hint: options.repairHint === false ? undefined : legacyLeftoverHint(workspacePath),
     });
 
@@ -320,27 +379,47 @@ export function resolvePerson(
       archived = true;
     }
     const matches = candidates.filter((c) => c.archived === archived && idKey(c.id) === idKey(wanted));
-    if (matches.length > 0) return onlyMatch(ref, matches);
+    if (matches.length > 0) return { person: onlyMatch(ref, matches), by: "id" };
     throw notTracked(candidates.map((c) => `id:${c.id}`), `id:${wanted}`);
   }
 
   const exact = named.filter((c) => exactNameKey(c.name) === exactNameKey(ref));
-  if (exact.length > 0) return onlyMatch(ref, exact);
+  if (exact.length > 0) return { person: onlyMatch(ref, exact), by: "name" };
+
+  const byEmail = isEmail(ref) ? candidates.filter((c) => c.person?.record.email !== undefined && emailKey(c.person.record.email) === emailKey(ref)) : [];
+  if (byEmail.length > 0) return { person: onlyMatch(ref, byEmail), by: "email" };
 
   const loose = looseNameKey(ref) === "" ? [] : named.filter((c) => looseNameKey(c.name) === looseNameKey(ref));
-  if (loose.length > 0) return onlyMatch(ref, loose);
+  if (loose.length > 0) return { person: onlyMatch(ref, loose), by: "name" };
 
   // A broken file may not show its name at all, so also try the folder this name would have.
   const byFolder = candidates.filter((c) => c.broken && [makePersonId(ref), slugify(ref)].includes(idKey(c.id)));
-  if (byFolder.length > 0) return onlyMatch(ref, byFolder);
+  if (byFolder.length > 0) return { person: onlyMatch(ref, byFolder), by: "name" };
 
-  throw notTracked(named.map((c) => c.name), ref);
+  const partial = named.filter((c) => startsWithWords(c.name, ref));
+  if (partial.length > 0 && !options.includeArchived) return { person: onlyMatch(ref, partial), by: "partial" };
+
+  throw notTracked(named.map((c) => c.name), ref, partial.map((c) => c.name));
+}
+
+/** matchPerson, for when it doesn't matter how the person was found. */
+export function resolvePerson(workspacePath: string, ref: string, options: Parameters<typeof matchPerson>[2] = {}): Person {
+  return matchPerson(workspacePath, ref, options).person;
+}
+
+/** True if `typed` is the first word or words of a name, compared loosely: "meera" for "Meera Joshi", never "Mee". */
+function startsWithWords(name: string, typed: string): boolean {
+  const wanted = looseNameKey(typed);
+  if (wanted === "") return false;
+  const words = name.trim().split(/\s+/);
+  return words.some((_, i) => i < words.length - 1 && looseNameKey(words.slice(0, i + 1).join(" ")) === wanted);
 }
 
 interface Candidate {
   id: string;
   archived: boolean;
   name?: string;
+  detail?: string;
   /** Exactly one of these two is set. */
   person?: Person;
   broken?: BrokenPerson;
@@ -355,6 +434,7 @@ function onlyMatch(ref: string, matches: Candidate[]): Person {
         id: c.id,
         archived: c.archived,
         record: { name: c.name ?? c.id, ladder: c.person?.record.ladder ?? "" },
+        detail: c.detail,
         broken: c.broken !== undefined,
       }))
     );
@@ -417,16 +497,49 @@ export function freePersonId(workspacePath: string, base: string): { id: string;
   return { id, notices };
 }
 
-export function trackPersonDetailed(
-  workspacePath: string,
-  name: string,
-  options: { ladder: string; as: string; id?: string }
-): { id: string; notices: string[] } {
+export interface TrackOptions {
+  ladder: string;
+  as: string;
+  id?: string;
+  email?: string;
+  about?: string;
+}
+
+/** Throws if the ladder isn't registered here or --as isn't a relationship. */
+export function assertTrackOptions(workspacePath: string, options: { ladder: string; as: string }): asserts options is { ladder: string; as: Relationship } {
+  assertValidRelationship(options.as);
+  const registeredLadders = listLadders(workspacePath);
+  if (!registeredLadders.includes(options.ladder)) throw new LadderNotFoundError(options.ladder, registeredLadders);
+}
+
+/** Two active people can't have the same email. Archived people's emails are free again. */
+function assertFreeEmail(people: Person[], email: string | undefined, except?: Person): void {
+  if (email === undefined) return;
+  const holder = people.find((p) => p.record.email !== undefined && emailKey(p.record.email) === emailKey(email) && !(except && isSamePerson(p, except)));
+  if (holder) throw new EmailTakenError(email, { name: holder.record.name, id: holder.id });
+}
+
+/** True if an email, or an About line that no namesake has, tells someone apart from these people with the same name. */
+function tellsApart(details: { email?: string; about?: string }, namesakes: Person[]): boolean {
+  const { email, about } = details;
+  if (email !== undefined) return true;
+  return about !== undefined && !namesakes.some((p) => exactNameKey(p.record.about ?? "") === exactNameKey(about));
+}
+
+/** For a message about a taken name: what is known about whoever has it. */
+function describeNamesakes(namesakes: Person[], people: Person[]): string {
+  return namesakes.map((p) => personDetail(p, people) ?? `ID: ${p.id}`).join("; ");
+}
+
+export function trackPersonDetailed(workspacePath: string, name: string, options: TrackOptions): { id: string; notices: string[] } {
   if (/^\s*id:/i.test(name)) throw new IdPrefixNameError(name);
+  const email = parseEmail(options.email ?? "");
+  const about = parseAbout(options.about ?? "");
 
   let id: string;
   let notices: string[] = [];
   const { broken } = listPeople(workspacePath, { includeArchived: true });
+  const active = listTrackedPeople(workspacePath);
 
   if (options.id !== undefined) {
     const wanted = options.id;
@@ -442,9 +555,11 @@ export function trackPersonDetailed(
   } else {
     const base = makePersonId(name);
     if (base === "" || isReservedId(base)) throw new InvalidPersonNameError(name, base);
-    const sameName = listTrackedPeople(workspacePath).find((p) => exactNameKey(p.record.name) === exactNameKey(name));
-    if (sameName) {
-      throw new PersonAlreadyTrackedError(name, sameName.id, freePersonId(workspacePath, `${base}-2`).id, ladderHint(workspacePath));
+    const namesakes = active.filter((p) => exactNameKey(p.record.name) === exactNameKey(name));
+    if (namesakes.length > 0 && !tellsApart({ email, about }, namesakes)) {
+      const { arg, tip } = ladderHint(workspacePath);
+      const example = `ladderline track "${name}" --about "${ABOUT_EXAMPLE}" --ladder ${arg} --as <relationship>`;
+      throw new PersonAlreadyTrackedError(name, describeNamesakes(namesakes, active), example, tip);
     }
     // Don't start a second Sarah Chen because the first one's person.yaml can't be read.
     const sameBroken = broken.find(
@@ -454,26 +569,99 @@ export function trackPersonDetailed(
       throw new BrokenPersonFileError(name, sameBroken, `If this is a different person, choose an ID for them with --id.`);
     }
     ({ id, notices } = freePersonId(workspacePath, base));
+    // The notices explain an unexpected number in the ID. With a namesake it's expected.
+    if (namesakes.length > 0) notices = [];
   }
 
-  assertValidRelationship(options.as);
-  const registeredLadders = listLadders(workspacePath);
-  if (!registeredLadders.includes(options.ladder)) {
-    throw new LadderNotFoundError(options.ladder, registeredLadders);
-  }
+  assertTrackOptions(workspacePath, options);
+  assertFreeEmail(active, email);
 
   const personDir = join(workspacePath, id);
   if (!isDirectChildFolder(workspacePath, personDir)) throw new InvalidPersonNameError(name, id);
   mkdirSync(personDir); // not recursive: fails rather than reuse a folder that appeared meanwhile
 
-  const record: PersonRecord = { name, ladder: options.ladder, as: options.as };
-  writeFileSync(join(personDir, "person.yaml"), dumpYaml(record), { flag: "wx" });
+  const record = { name, ...(email ? { email } : {}), ...(about ? { about } : {}), ladder: options.ladder, as: options.as };
+  writeFileSync(join(personDir, "person.yaml"), dumpYaml(record, { lineWidth: -1 }), { flag: "wx" });
   return { id, notices };
 }
 
 /** Starts tracking a person and returns their new ID (their folder name). */
-export function trackPerson(workspacePath: string, name: string, options: { ladder: string; as: string; id?: string }): string {
+export function trackPerson(workspacePath: string, name: string, options: TrackOptions): string {
   return trackPersonDetailed(workspacePath, name, options).id;
+}
+
+/**
+ * Changes an active person's name, email or About line. An empty email or about
+ * clears it. The folder and ID never change, and neither does anything else in
+ * the file. Returns the fields that really changed.
+ */
+export function editPerson(
+  workspacePath: string,
+  ref: string,
+  options: { name?: string; email?: string; about?: string }
+): { person: Person; changed: Array<keyof PersonChanges> } {
+  const person = resolvePerson(workspacePath, ref);
+  const { record } = person;
+  const wanted: PersonChanges = {};
+  if (options.name !== undefined) wanted.name = parseNewName(options.name);
+  if (options.email !== undefined) wanted.email = parseEmail(options.email);
+  if (options.about !== undefined) wanted.about = parseAbout(options.about);
+
+  const changed = (Object.keys(wanted) as Array<keyof PersonChanges>).filter((key) => wanted[key] !== record[key]);
+  if (changed.length === 0) return { person, changed };
+  const changes: PersonChanges = Object.fromEntries(changed.map((key) => [key, wanted[key]]));
+  const after = { ...record, ...changes };
+
+  const active = listTrackedPeople(workspacePath);
+  assertFreeEmail(active, changes.email, person);
+  // Clearing a field is always allowed: their ID still tells namesakes apart.
+  if (changes.name !== undefined || changes.about !== undefined) {
+    const namesakes = active.filter((p) => !isSamePerson(p, person) && exactNameKey(p.record.name) === exactNameKey(after.name));
+    if (namesakes.length > 0 && !tellsApart(after, namesakes)) {
+      const nameOption = changes.name === undefined ? "" : ` --name "${after.name}"`;
+      throw new PersonAlreadyTrackedError(after.name, describeNamesakes(namesakes, active), `ladderline edit "${personRef(person)}"${nameOption} --about "${ABOUT_EXAMPLE}"`);
+    }
+  }
+
+  const path = join(person.dir, "person.yaml");
+  const bytes = readFileSync(path);
+  const raw = bytes.toString("utf-8");
+  if (!Buffer.from(raw, "utf-8").equals(bytes)) {
+    throw new LadderlineError(`${person.id}/person.yaml isn't saved as UTF-8 text, so Ladderline can't change it safely.`, `Nothing was changed. Save it as UTF-8, then try again.`);
+  }
+  writeFileSync(path, setPersonFields(raw, changes));
+  return { person: resolvePerson(workspacePath, personRef(person)), changed };
+}
+
+/** A new name for someone who already has an ID, so it only has to be one that commands can find. */
+function parseNewName(value: string): string {
+  const name = value.trim();
+  if (/^id:/i.test(name)) throw new IdPrefixNameError(name);
+  const problem = looseNameKey(name) === "" ? "it needs at least one letter or digit" : /[\p{Cc}\u2028\u2029]/u.test(name) ? "it must be one line of text" : undefined;
+  if (problem) throw new LadderlineError(`"${name}" can't be used as a name: ${problem}.`, `Nothing was changed.`);
+  return name;
+}
+
+/** Active people whose files, edited by hand or imported, share an email. */
+export function sharedEmailWarnings(workspacePath: string): PersonWarning[] {
+  const holders = new Map<string, Person>();
+  const warnings: PersonWarning[] = [];
+  for (const person of listTrackedPeople(workspacePath)) {
+    const { email } = person.record;
+    if (email === undefined) continue;
+    const first = holders.get(emailKey(email));
+    if (!first) {
+      holders.set(emailKey(email), person);
+      continue;
+    }
+    warnings.push({
+      personId: person.id,
+      file: `${person.id}/person.yaml`,
+      message: `has the same email as "${first.record.name}" (${first.id}/person.yaml).`,
+      suggestion: `Two people can't have the same email. Correct one of them: ladderline edit "${personRef(person)}" --email <email>`,
+    });
+  }
+  return warnings;
 }
 
 // ---------------------------------------------------------------------------
@@ -533,8 +721,7 @@ export function planPurge(workspacePath: string, ref: string): PurgePlan {
   assertPersonFolder(workspacePath, person, "purge");
   const noteCount = readdirSync(person.dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".md")).length;
   const everyone = listPeople(workspacePath, { includeArchived: true }).people;
-  const isSelf = (p: Person) => p.id === person.id && p.archived === person.archived;
-  const sharedName = everyone.some((p) => !isSelf(p) && exactNameKey(p.record.name) === exactNameKey(person.record.name));
+  const sharedName = everyone.some((p) => !isSamePerson(p, person) && sameName(p, person));
   const displayId = person.archived ? `archived/${person.id}` : person.id;
   return {
     person,

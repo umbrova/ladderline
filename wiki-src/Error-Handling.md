@@ -16,8 +16,8 @@ Ladderline's core promise is "never invent, never lose evidence." The error phil
 - Typos in `--tag`, person names, ladder filenames, or cycle names get a "did you mean" suggestion. This is handled by one shared helper (see below), applied consistently everywhere an identifier is typed — not reimplemented per command.
 
 **Confirm before anything destructive or ambiguous.**
-- `import` keeps your file when one in the zip differs from it, and lists every file it skipped; only `--force` overwrites. It checks the whole zip before writing anything, and stops if an ID belongs to different people here and in the zip.
-- A person name that matches more than one tracked person changes nothing and lists each match's name, ID and ladder, so you can pick one with `id:<id>`.
+- `import` keeps your file when one in the zip differs from it, and lists every file it skipped; only `--force` overwrites, and even then a saved email is kept if the zip has none. It checks the whole zip before writing anything, and stops if an ID belongs to different people here and in the zip.
+- When several people match, a terminal shows a numbered list to pick from, and Enter cancels. A script gets an error that lists each match, and nothing changes. `untrack --purge` never accepts part of a name.
 - Any command that would delete a note or a person asks first. There is no built-in undo in a plain-files tool unless the user is also using git on the workspace, so accidental loss is unusually costly here.
 
 **Unexpected errors are never swallowed.** Only known, anticipated problems (untracked person, invalid tag, empty case) get the friendly ✗/⚠ treatment. A genuine bug still surfaces a real stack trace — hiding it behind a pretty message would mask real problems instead of just handling expected ones.

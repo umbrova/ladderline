@@ -3,8 +3,9 @@ import { resolve } from "node:path";
 import { findWorkspaceRoot } from "../core/workspace.js";
 import { buildExportZip, isFullExport, listWorkspaceFiles, type ExportFilters } from "../core/export.js";
 import { IMPORT_MAX_BYTES, IMPORT_MAX_FILES } from "../core/import.js";
-import { listPeople, resolvePerson } from "../core/people.js";
+import { listPeople, personRef } from "../core/people.js";
 import { NothingMatchedError } from "../core/errors.js";
+import { pickPerson } from "./pick-person.js";
 import { printSuccess, printWarning, printErrorAndSetExitCode, printFileWarnings, printGitSkipped } from "./output.js";
 
 /** <base>.zip in the current folder, or <base>-2.zip, -3 … so an existing zip is never replaced. */
@@ -14,19 +15,20 @@ function freeZipPath(base: string): string {
   return path;
 }
 
-export function runExport(options: ExportFilters): void {
+export async function runExport(options: ExportFilters): Promise<void> {
   try {
     const workspace = findWorkspaceRoot();
     // An unknown or ambiguous --person, or an invalid --since, is an error, and no zip is written.
+    const person = options.person === undefined ? undefined : await pickPerson(workspace, options.person);
+    if (options.person !== undefined && !person) return;
     let zip: ReturnType<typeof buildExportZip>;
     try {
-      zip = buildExportZip(workspace, options);
+      zip = buildExportZip(workspace, person ? { ...options, person: personRef(person) } : options);
     } catch (err) {
       // Someone with a broken person.yaml may be why nothing matched.
       if (err instanceof NothingMatchedError && options.person === undefined) printFileWarnings(listPeople(workspace).warnings);
       throw err;
     }
-    const person = options.person === undefined ? undefined : resolvePerson(workspace, options.person);
 
     const parts = ["ladderline-export"];
     if (person) parts.push(person.id);

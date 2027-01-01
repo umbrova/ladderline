@@ -1,7 +1,8 @@
 import { dirname, join } from "node:path";
 import { importZip } from "../core/import.js";
+import { sharedEmailWarnings } from "../core/people.js";
 import { findWorkspaceRoot, workspaceExists } from "../core/workspace.js";
-import { printGitSkipped, printSuccess, printWarning, printErrorAndSetExitCode } from "./output.js";
+import { printFileWarnings, printGitSkipped, printSuccess, printWarning, printErrorAndSetExitCode } from "./output.js";
 
 export function runImport(zipPath: string, options: { force?: boolean }): void {
   try {
@@ -15,6 +16,7 @@ export function runImport(zipPath: string, options: { force?: boolean }): void {
         : `Merged ${result.imported.length} file(s) into the existing workspace: ${join(targetDir, "ladderline")}`
     );
     printGitSkipped(result.skippedGit);
+    printFileWarnings(sharedEmailWarnings(join(targetDir, "ladderline")));
     if (result.skippedConflicts.length > 0) {
       printWarning(`${result.skippedConflicts.length} file(s) skipped (already exist with different content):`);
       for (const f of result.skippedConflicts) console.warn(`    - ${f}`);

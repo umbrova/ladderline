@@ -1,6 +1,8 @@
 import { findWorkspaceRoot } from "../core/workspace.js";
 import { addNote } from "../core/notes.js";
+import { personRef } from "../core/people.js";
 import { buildStalenessNudgeText } from "../core/insights.js";
+import { pickPerson } from "./pick-person.js";
 import { printInfo, printSuccess, printWarning, printErrorAndSetExitCode } from "./output.js";
 
 /** One line about people with gaps in their evidence. A problem here must never look like the note failed. */
@@ -14,14 +16,16 @@ function printGapReminder(workspace: string): void {
   if (reminder) printInfo(reminder);
 }
 
-export function runNote(
+export async function runNote(
   personName: string,
   text: string,
   options: { tag?: string; notag?: boolean; date?: string }
-): void {
+): Promise<void> {
   try {
     const workspace = findWorkspaceRoot();
-    const result = addNote(workspace, personName, { ...options, text });
+    const person = await pickPerson(workspace, personName);
+    if (!person) return;
+    const result = addNote(workspace, personRef(person), { ...options, text });
     printSuccess(`Note saved: ${result.path}`);
     if (result.warning) printWarning(result.warning);
     printGapReminder(workspace);

@@ -45,28 +45,59 @@ ladderline track "John Doe" --ladder any-role-ladder.yaml --as report
 |---|---|---|
 | `--ladder` | the name of a ladder file directly inside `ladders/` (see `ladder list`) | yes |
 | `--as` | `report`, `self`, `mentee`, `cross-team`, `peer` | yes |
-| `--id` | the folder name (ID) to use instead of the one made from the name | no |
+| `--email` | their email; two active people can't have the same one | no |
+| `--about` | one short line about them, like `"Designer, Pune"` (at most 80 characters) | no |
+| `--id` | the folder name (ID) to use instead of the automatic one | no |
 
 Tracking yourself for your own promotion case works the same way: `ladderline track "Me" --as self`.
 
 The person's folder name is their **ID**, and it is printed when you track them. It keeps the letters, marks and digits of any script, lowercased, with everything else turned into `-` (`"Priya Sharma"` → `priya-sharma/`, `"प्रिया"` → `प्रिया/`, `"அருண்"` → `அருண்/`). It is at most 60 characters, cut between letters, never between a letter and its marks. See [[File-and-Folder-Conventions]].
 
-- **Same name twice.** Tracking a name that's already tracked is refused, with a hint to pick an ID: `ladderline track "Priya" --id priya-mobile --ladder ... --as ...`.
+- **Same name twice.** In a terminal, `track` asks for the full name. If it shares no word with the name you started with, it checks with you before adding anyone. If both people have exactly the same name, press Enter, then type a team, job or city, or their email. An email is saved as their email, anything else as their About line, and the ID is made automatically (`priya-2`). Pressing Enter there too cancels:
+
+  ```
+  "Demo Person" is already on your list.
+  If this is someone else with a longer name, type their full name.
+  If they have exactly the same name, press Enter:
+  How will you tell them apart? Type a team, job or city, or their email (Enter to cancel): Mobile team
+  ✓ Added Demo Person (Mobile team).
+  ```
+
+  In a script it's an error with an example: `ladderline track "Priya" --about "Designer, Pune" --ladder ... --as ...`. An About line must differ from the other Priya's. `--id` works too.
 - **Different names, same ID.** If `"Dr. Smith"` and `"Dr Smith"` both give `dr-smith`, the second becomes `dr-smith-2`.
 - **Archived IDs are never reused.** If an archived person already has the ID, the new person gets the next free number (`raj-patel-2`), and a line says so.
 - **Refused IDs:** an empty ID (a name made only of punctuation), `ladders`, `archived`, and Windows device names such as `con`, `nul`, `aux`, `prn`, `com1` or `lpt1`. An `--id` must already be in ID form (for example `priya-mobile`, not `Priya Mobile`).
 - **Refused names:** a name starting with `id:`, because other commands would read it as an ID.
 
+### `ladderline edit "<person>"`
+Changes a person's name, email or About line.
+
+```
+ladderline edit "Meera" --name "Meera Joshi"
+ladderline edit "Meera" --email meera@example.com --about "Designer, Pune"
+ladderline edit "Meera" --email=          # clears it
+```
+
+- `--email` or `--about` with an empty value clears it. Write `--email=`, which works in every shell (Windows PowerShell drops an empty `""`).
+- **The folder and ID never change**, even when the name does. Comments and other fields in `person.yaml` stay as they are.
+- A name that someone else already has needs an email or About line that tells the two apart.
+
+---
+
 ### Naming a person in other commands
-Every command that takes a person (`note`, `case`, `notag list`, `export --person`, `note-delete`, `untrack`) accepts either their **name** or **`id:<id>`**:
+Every command that takes a person (`edit`, `note`, `case`, `notag list`, `export --person`, `note-delete`, `untrack`) accepts their **name**, the **first word or words** of it, their **email**, or **`id:<id>`**:
 
 ```
 ladderline note --person "Priya" ...
+ladderline note --person "priya@example.com" ...
 ladderline note --person "id:priya-mobile" ...
 ```
 
 - A name matches ignoring case, spacing and punctuation, so `"dr smith"` finds `"Dr. Smith"` and `O'Brien` works with either apostrophe. An exact name match wins over a loose one.
-- If more than one person matches, nothing changes; the command lists each one's name, ID and ladder, and shows how to pick one by ID in that command, for example `ladderline untrack "id:priya-mobile"`.
+- **First words:** `"Meera"` finds `"Meera Joshi"` if nobody else matches. Only whole words from the start count, so `"Mee"` and `"Joshi"` don't. A full name always wins: if someone is called just `"Meera"`, that's who it finds.
+- When you use part of a name or an email, the command says who it matched.
+- **If several people match**, a terminal shows a numbered list with each name and About line (or email, or ID if they have neither). Type a number, or press Enter to cancel. In a script, the command lists them with their IDs, changes nothing and fails.
+- **`untrack --purge` never accepts part of a name.** It needs the full name, the email or the ID, and you still type the confirmation.
 - An unknown person is an error in every command.
 - If the person's `person.yaml` is broken, the command says so and names the file and the problem. `track` with that name is refused too, unless you add `--id` for a different person.
 - Only active people are matched. Archived people are only found by `untrack --purge`.
@@ -84,7 +115,7 @@ ladderline note --person "John Doe" --tag working-with-others \
 
 | Flag | Values | Required |
 |---|---|---|
-| `--person` | a tracked person's name, or `id:<id>` | yes |
+| `--person` | a tracked person: a name, an email or `id:<id>` | yes |
 | `--tag` | a valid tag on that person's ladder | yes, unless `--notag` |
 | `--notag` | flag, no value | required explicitly if no valid `--tag` is given |
 | `--date` | a real date as `YYYY-MM-DD`, defaults to today (the computer's local date) | no |
@@ -182,6 +213,7 @@ ladderline export --cycle 2026-Q1          # just one cycle, across everyone
 ladderline export --since 2026-01-01       # everything logged on or after a date
 ```
 
+- **Filtered exports never include anyone's email.** It's left out of each `person.yaml`, along with any comments in a file that had one. Note text is copied as you wrote it. A full export keeps emails. Importing a filtered export later doesn't remove an email you saved (see `import`).
 - **Filtered exports never include archived people.** Only a full export does, so think before you share one.
 - **Never overwrites.** If `ladderline-export.zip` exists, the new one is `ladderline-export-2.zip`, then `-3`, and so on. The full path is printed.
 - An unknown `--person`, a `--cycle` that isn't defined (see `cycle list`) or an invalid `--since` date is an error, and no zip is written. The same goes for filters that are fine but match no notes.
@@ -204,8 +236,10 @@ ladderline import ladderline-export.zip --force
 - **Git's own files are never imported.** Any `.git` file or folder in the zip is skipped, and the command says so. Git runs programs it finds there, so a zip must not be able to add any.
 - **Everything is checked before anything is written.** If any check below fails, nothing is imported.
 - **Files that already exist** with the same content are left alone. If the content differs, your file is kept and the command lists what it skipped. Add `--force` to replace your files with the ones from the zip. It never asks file by file.
+- **A saved email is never removed.** If a `person.yaml` in the zip has no email, as in a filtered export, the one you saved is kept, even with `--force`. An email in the zip replaces yours only with `--force`.
 - **It never writes through a link.** If a file in the zip would land on a link in the workspace, or in a folder that is a link, the command names the link and stops, even with `--force`. The `ladderline/` folder itself may be a link to a workspace you keep somewhere else.
-- **Two people are never mixed.** If an ID exists both here and in the zip but the names differ, the command lists them and stops, even with `--force`. It also stops if one of the names can't be read. To keep the zip's people apart, import it in a folder with no workspace in it or above it. If it's the same person, write their name the same way in both `person.yaml` files.
+- **Two people are never mixed.** If an ID exists both here and in the zip but the names differ, the command lists them and stops, even with `--force`. It also stops if one of the names can't be read. To keep the zip's people apart, import it in a folder with no workspace in it or above it. If it's the same person, write their name the same way in both `person.yaml` files. That also applies to a backup made before you changed someone's name with `edit`.
+- If two active people have the same email after the import, a warning names them.
 - **Limits:** at most 20,000 files and 200 MB once unpacked. The real unpacked size is counted, not the size the zip claims.
 - Every file in the zip must sit inside its `ladderline/` folder. An entry that would land anywhere else (for example `../x`, an absolute path, or a file next to `ladderline/`) is refused, and so is a damaged file.
 - Ladders in the zip are added like any other file. If someone's ladder is in neither place, their notes stay as they are and a warning names the missing ladder.
@@ -249,7 +283,7 @@ ladderline repair
 
 For each leftover it shows the person, the folder it will use (a new ID, never an existing folder), and every note with its date and first line. **Every name with an empty ID shared one location in 0.1.x, so these notes may be about different people.** You choose which notes to move (`1,3-4`, `all` or `none`), then confirm. Chosen notes and `person.yaml` move into the new folder; nothing is overwritten, and the only change inside a moved note is its `person:` field.
 
-**Notes without a `person.yaml`.** Notes you didn't choose, or that were left with no `person.yaml`, can go to people you already track. `repair` lists them, asks for a person (a name or `id:<id>`), then which notes are theirs, and confirms before moving them. This repeats until none are left; press Enter instead of naming a person to leave the rest where they are. If the person already has a note with the same file name, the moved one gets a free name (`2026-02-05-ownership-2.md`). The pointer in other commands goes away once nothing is left.
+**Notes without a `person.yaml`.** Notes you didn't choose, or that were left with no `person.yaml`, can go to people you already track. `repair` lists them, asks for a person (a name, an email or `id:<id>`), then which notes are theirs, and confirms before moving them. This repeats until none are left; press Enter instead of naming a person to leave the rest where they are. If the person already has a note with the same file name, the moved one gets a free name (`2026-02-05-ownership-2.md`). The pointer in other commands goes away once nothing is left.
 
 If a `person.yaml` there is broken, fix it first, then run `repair` again. A note that isn't saved as UTF-8 text is left where it is.
 

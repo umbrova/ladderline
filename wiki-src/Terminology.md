@@ -12,7 +12,21 @@ Ladderline uses a fixed, deliberately small vocabulary. Contributors should neve
 | **Cycle** | A named review period (a date range). A note belongs to every cycle its date falls in | `2026-Q1` |
 | **Dashboard** | The local web view (person / team grid / insights / notes tabs) | `ladderline dashboard` |
 | **Track** | Start recording evidence about a person | `ladderline track "John Doe"` |
+| **About** | One short line that says who a person is, used to tell people with the same name apart | `Designer, Pune` |
 | **`--as`** | The relationship between the manager and the tracked person | `report`, `self`, `mentee`, `cross-team`, `peer` |
+
+## Words on the dashboard
+
+The dashboard uses plainer words for a few of these, because people read it without typing anything. Commands, options and file fields keep the terms above.
+
+| In commands and files | On the dashboard |
+|---|---|
+| `report` | Team member |
+| tag | Skill |
+| notag | No skill yet |
+| cycle | Review period |
+
+Warnings on the dashboard use these words too. When the fix is to edit a file, they also name the real field, such as `tag:`.
 
 ## Why these specific words
 

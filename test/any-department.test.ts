@@ -67,7 +67,8 @@ describe("13. the starting point works for any department", () => {
     const words = /engineer(?!ing-ladder\.yaml)|technical|software|developer|reliability|mentorship|\bRFC\b|caching|pipeline|codebase|generic-ic/i;
     const found: string[] = [];
     for (const e of readdirSync(SRC, { recursive: true, withFileTypes: true })) {
-      if (!e.isFile() || e.parentPath.includes("templates")) continue;
+      // The fonts folder has the font's own licence, word for word.
+      if (!e.isFile() || /templates|fonts/.test(e.parentPath)) continue;
       const path = join(e.parentPath, e.name);
       readFileSync(path, "utf8").split("\n").forEach((line, i) => {
         if (words.test(line)) found.push(`${path.slice(SRC.length)}:${i + 1}: ${line.trim()}`);
