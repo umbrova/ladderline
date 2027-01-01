@@ -1,5 +1,6 @@
 import { findWorkspaceRoot } from "../core/workspace.js";
-import { archivePerson, purgePerson, planPurge, resolvePerson } from "../core/people.js";
+import { archivePerson, purgePerson, personRef, planPurge } from "../core/people.js";
+import { pickPerson } from "./pick-person.js";
 import { confirmByTyping } from "./prompt.js";
 import { printSuccess, printErrorAndSetExitCode } from "./output.js";
 
@@ -7,17 +8,19 @@ export async function runUntrack(name: string, options: { purge?: boolean }): Pr
   try {
     const workspace = findWorkspaceRoot();
 
+    // Purge is the only command that also finds archived people, and it never accepts part of a name.
+    const person = await pickPerson(workspace, name, { purge: options.purge });
+    if (!person) return;
+
     if (!options.purge) {
-      const person = resolvePerson(workspace, name);
-      const folder = archivePerson(workspace, name);
+      const folder = archivePerson(workspace, personRef(person));
       printSuccess(
         `Archived "${person.record.name}" (ID: ${person.id}) — recoverable under archived/${folder}/, run with --purge to delete permanently.`
       );
       return;
     }
 
-    // Purge is the only command that also finds archived people.
-    const plan = planPurge(workspace, name);
+    const plan = planPurge(workspace, personRef(person));
     const notes = `${plan.noteCount} note${plan.noteCount === 1 ? "" : "s"}`;
     console.log(
       `This will PERMANENTLY delete ${plan.name} — ID: ${plan.displayId} — ${notes}${plan.archived ? " (archived)" : ""}.\n` +

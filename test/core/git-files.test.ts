@@ -35,7 +35,7 @@ function writeZip(entries: Record<string, string>): string {
 }
 
 describe("1. a full export skips git's own files", () => {
-  it("a .git folder or file, at any depth and in any letter case, and says so", () => {
+  it("a .git folder or file, at any depth and in any letter case, and says so", async () => {
     mkdirSync(join(ws.workspace, ".git", "hooks"), { recursive: true });
     writeFileSync(join(ws.workspace, ".git", "hooks", "pre-commit"), "echo hook");
     mkdirSync(join(ws.workspace, "sarah-chen", "deep", ".GIT"), { recursive: true });
@@ -43,7 +43,7 @@ describe("1. a full export skips git's own files", () => {
     writeFileSync(join(ws.workspace, "priya", ".Git"), "gitdir: ../elsewhere");
     writeFileSync(join(ws.workspace, ".gitignore"), "keep me");
 
-    runExport({});
+    await runExport({});
     const names = new AdmZip(join(ws.dir, "ladderline-export.zip")).getEntries().map((e) => e.entryName);
     expect(names.filter((n) => /\.git(\/|$)/i.test(n))).toEqual([]);
     expect(names).toContain("ladderline/.gitignore");
@@ -52,8 +52,8 @@ describe("1. a full export skips git's own files", () => {
     expect(line).toBeDefined();
   });
 
-  it("says nothing about git when there is none", () => {
-    runExport({});
+  it("says nothing about git when there is none", async () => {
+    await runExport({});
     expect(ws.output.text()).not.toMatch(/git/i);
   });
 });

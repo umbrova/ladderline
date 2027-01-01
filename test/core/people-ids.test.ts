@@ -102,10 +102,10 @@ describe("2. new IDs keep letters, marks and digits from any script", () => {
 });
 
 describe("3. two people can share a name", () => {
-  it("refuses an existing name with a hint to add --id", () => {
+  it("refuses an existing name, unless something tells the two apart", () => {
     ws = copyFixture();
-    expect(() => trackPerson(ws.workspace, "Priya", { ladder: LADDER, as: "report" })).toThrow(/--id/);
-    expect(() => trackPerson(ws.workspace, "  priya ", { ladder: LADDER, as: "report" })).toThrow(/--id/);
+    expect(() => trackPerson(ws.workspace, "Priya", { ladder: LADDER, as: "report" })).toThrow(/already tracked/);
+    expect(() => trackPerson(ws.workspace, "  priya ", { ladder: LADDER, as: "report" })).toThrow(/already tracked/);
   });
 
   it("tracks a second Priya with --id, in her own folder", () => {

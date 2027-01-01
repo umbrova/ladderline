@@ -4,6 +4,7 @@ import { Command } from "commander";
 import { runInit } from "./commands/init.js";
 import { runLadderList, runLadderAdd, runLadderRemove } from "./commands/ladder.js";
 import { runTrack } from "./commands/track.js";
+import { runEdit } from "./commands/edit.js";
 import { runUntrack } from "./commands/untrack.js";
 import { runNote } from "./commands/note.js";
 import { runNoteDelete } from "./commands/note-delete.js";
@@ -80,14 +81,26 @@ program
   .description("Start tracking a person")
   .requiredOption("--ladder <file>", "which registered ladder applies to this person")
   .requiredOption("--as <relationship>", "report | self | mentee | cross-team | peer")
-  .option("--id <id>", "choose the person's ID (their folder name), e.g. for a second person with the same name")
-  .action((name: string, options: { ladder: string; as: string; id?: string }) => {
-    runTrack(name, options);
+  .option("--email <email>", "their email, to find them by and to tell people with the same name apart")
+  .option("--about <text>", 'one short line about them, like "Team lead, Pune"')
+  .option("--id <id>", "choose the person's ID (their folder name) instead of an automatic one")
+  .action(async (name: string, options: { ladder: string; as: string; id?: string; email?: string; about?: string }) => {
+    await runTrack(name, options);
+  });
+
+program
+  .command("edit <person>")
+  .description("Change a person's name, email or About line (a name, an email or id:<id>)")
+  .option("--name <name>", "their new name; their folder and ID stay the same")
+  .option("--email <email>", "their email; --email= with nothing after it clears it")
+  .option("--about <text>", "one short line about them; --about= with nothing after it clears it")
+  .action(async (person: string, options: { name?: string; email?: string; about?: string }) => {
+    await runEdit(person, options);
   });
 
 program
   .command("untrack <person>")
-  .description("Stop tracking a person, by name or id:<id> (archives by default, --purge to delete permanently)")
+  .description("Stop tracking a person, by name, email or id:<id> (archives by default, --purge to delete permanently)")
   .option("--purge", "permanently delete all data for this person, asks twice to confirm")
   .action(async (name: string, options: { purge?: boolean }) => {
     await runUntrack(name, options);
@@ -96,18 +109,18 @@ program
 program
   .command("note <text>")
   .description("Log a single evidence note against a tracked person")
-  .requiredOption("--person <person>", "the tracked person: a name, or id:<id>")
+  .requiredOption("--person <person>", "the tracked person: a name, an email or id:<id>")
   .option("--tag <id>", "a competency id from the person's ladder")
   .option("--notag", "save without a tag, for something not yet mapped to a competency")
   .option("--date <date>", "YYYY-MM-DD, defaults to today")
-  .action((text: string, options: { person: string; tag?: string; notag?: boolean; date?: string }) => {
-    runNote(options.person, text, { tag: options.tag, notag: options.notag, date: options.date });
+  .action(async (text: string, options: { person: string; tag?: string; notag?: boolean; date?: string }) => {
+    await runNote(options.person, text, { tag: options.tag, notag: options.notag, date: options.date });
   });
 
 program
   .command("note-delete")
   .description("Delete a single note (always confirms first)")
-  .requiredOption("--person <person>", "the tracked person: a name, or id:<id>")
+  .requiredOption("--person <person>", "the tracked person: a name, an email or id:<id>")
   .requiredOption("--date <date>", "YYYY-MM-DD")
   .option("--tag <id>", "the tag on the note to delete")
   .option("--notag", "delete a notag entry instead of a tagged one")
@@ -143,7 +156,7 @@ cycleCmd
 
 program
   .command("case [person]")
-  .description("Assemble a case for one person (a name or id:<id>), or all tracked people with --all")
+  .description("Assemble a case for one person (a name, an email or id:<id>), or all tracked people with --all")
   .requiredOption("--cycle <name>", "which defined cycle to pull notes from")
   .option("--format <format>", "docx or md", "docx")
   .option("--all", "generate for every tracked person (optionally filtered with --as)")
@@ -163,19 +176,19 @@ const notagCmd = program.command("notag").description("Manage untagged notes");
 notagCmd
   .command("list")
   .description("List notag entries, optionally for one person")
-  .option("--person <person>", "only show notag entries for this person (a name or id:<id>)")
-  .action((options: { person?: string }) => {
-    runNotagList(options);
+  .option("--person <person>", "only show notag entries for this person (a name, an email or id:<id>)")
+  .action(async (options: { person?: string }) => {
+    await runNotagList(options);
   });
 
 program
   .command("export")
   .description("Back up the whole workspace to a zip, or share a filtered slice of it")
-  .option("--person <person>", "only export this person's notes (a name or id:<id>)")
+  .option("--person <person>", "only export this person's notes (a name, an email or id:<id>)")
   .option("--cycle <name>", "only export notes from this cycle, across everyone")
   .option("--since <date>", "only export notes logged on or after this date (YYYY-MM-DD)")
-  .action((options: { person?: string; cycle?: string; since?: string }) => {
-    runExport(options);
+  .action(async (options: { person?: string; cycle?: string; since?: string }) => {
+    await runExport(options);
   });
 
 program

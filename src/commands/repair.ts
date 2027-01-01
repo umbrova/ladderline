@@ -1,7 +1,8 @@
 import { findWorkspaceRoot } from "../core/workspace.js";
 import { findLegacyLeftovers, applyRepair, assignLeftoverNotes, type LegacyLeftover, type LegacyLocation } from "../core/repair.js";
-import { listTrackedPeople, personRef, resolvePerson, type Person } from "../core/people.js";
+import { listedPerson, listTrackedPeople, personRef, type Person } from "../core/people.js";
 import { describePeople, LadderlineError } from "../core/errors.js";
+import { pickPerson } from "./pick-person.js";
 import { ask, confirm } from "./prompt.js";
 import { printSuccess, printWarning, printErrorAndSetExitCode, suggestionFor } from "./output.js";
 
@@ -46,16 +47,17 @@ async function assignNotes(workspace: string, location: LegacyLocation): Promise
       printWarning(`No one is tracked yet, so there's no one to give these notes to. Track them first (ladderline track), then run repair again.`);
       return;
     }
-    console.log(`Tracked people:\n${describePeople(people)}`);
+    console.log(`Tracked people:\n${describePeople(people.map((p) => listedPerson(p, people)))}`);
 
-    const ref = await ask(`Who are some of these notes about? A name or id:<id>, or press Enter to leave the rest here:`);
+    const ref = await ask(`Who are some of these notes about? A name, email or id:<id>, or press Enter to leave the rest here:`);
     if (ref === "") {
       console.log(`Left ${leftover.notes.length} note(s) in ${leftover.where}.`);
       return;
     }
-    let person: Person;
+    let person: Person | undefined;
     try {
-      person = resolvePerson(workspace, ref, { repairHint: false });
+      person = await pickPerson(workspace, ref, { repairHint: false });
+      if (!person) continue;
     } catch (err) {
       if (!(err instanceof LadderlineError)) throw err;
       printWarning(err.message);

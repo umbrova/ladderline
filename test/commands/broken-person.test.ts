@@ -46,26 +46,26 @@ describe("a broken person.yaml is reported", () => {
     expect(existsSync(join(ws.dir, "cases", "2026-Q1", "priya.md"))).toBe(true);
   });
 
-  it("by notag list", () => {
-    runNotagList({});
+  it("by notag list", async () => {
+    await runNotagList({});
     expect(printed()).toMatch(REPORTED);
   });
 
-  it("by export, which still writes the zip", () => {
-    runExport({});
+  it("by export, which still writes the zip", async () => {
+    await runExport({});
     expect(printed()).toMatch(REPORTED);
     expect(readdirSync(ws.dir)).toContain("ladderline-export.zip");
   });
 
-  it("naming the missing fields when the YAML is fine", () => {
+  it("naming the missing fields when the YAML is fine", async () => {
     breakFile("sarah-chen", "name: Sarah Chen\nas: report\n");
-    runExport({});
+    await runExport({});
     expect(printed()).toMatch(/⚠.*sarah-chen\/person\.yaml is missing "ladder"/);
   });
 
-  it("but not when the command is about someone else", () => {
-    runNotagList({ person: "Priya" });
-    runExport({ person: "Priya" });
+  it("but not when the command is about someone else", async () => {
+    await runNotagList({ person: "Priya" });
+    await runExport({ person: "Priya" });
     expect(printed()).not.toMatch(/sarah-chen/);
   });
 });
@@ -116,8 +116,8 @@ describe("naming a person whose file is broken says so", () => {
     expect(resolvePerson(ws.workspace, "id:priya").id).toBe("priya");
   });
 
-  it("track doesn't create a second Sarah Chen, unless given an --id", () => {
-    runTrack("Sarah Chen", { ladder: LADDER, as: "report" });
+  it("track doesn't create a second Sarah Chen, unless given an --id", async () => {
+    await runTrack("Sarah Chen", { ladder: LADDER, as: "report" });
     expect(process.exitCode).toBe(1);
     expect(printed()).toMatch(/sarah-chen\/person\.yaml isn't valid YAML/);
     expect(existsSync(join(ws.workspace, "sarah-chen-2"))).toBe(false);

@@ -28,27 +28,27 @@ const track = (...names: string[]) => names.forEach((n) => trackPerson(ws.worksp
 const reminder = (text: string) => text.split("\n").filter((l) => l.includes("gaps in their evidence"));
 
 describe('10. the "gaps in their evidence" reminder', () => {
-  it("comes after note, on one line, with at most 3 names", () => {
+  it("comes after note, on one line, with at most 3 names", async () => {
     track("Ana", "Ben", "Chloe", "Dev", "Eve");
     const output = captureOutput();
-    runNote("Ana", "x", { tag: "mentorship" });
+    await runNote("Ana", "x", { tag: "mentorship" });
     const lines = output.text().split("\n");
     expect(lines[0]).toContain("Note saved");
     expect(reminder(output.text())).toHaveLength(1);
     expect(reminder(output.text())[0]).toMatch(/5 people have gaps in their evidence.*: Ana, Ben, Chloe and 2 more$/);
   });
 
-  it("names everyone when there are 3 or fewer, and stays on one line whatever the names contain", () => {
+  it("names everyone when there are 3 or fewer, and stays on one line whatever the names contain", async () => {
     track("Ana", "Ben\nSmith", "Chloe");
     const output = captureOutput();
-    runNote("Ana", "x", { tag: "mentorship" });
+    await runNote("Ana", "x", { tag: "mentorship" });
     expect(reminder(output.text())[0]).toMatch(/: Ana, Ben Smith, Chloe$/);
   });
 
-  it("isn't shown when the note wasn't saved", () => {
+  it("isn't shown when the note wasn't saved", async () => {
     track("Ana");
     const output = captureOutput();
-    runNote("Ana", "x", { tag: "nope" });
+    await runNote("Ana", "x", { tag: "nope" });
     expect(reminder(output.text())).toEqual([]);
   });
 

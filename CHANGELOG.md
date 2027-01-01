@@ -4,6 +4,25 @@ All notable changes to Ladderline are documented here. Format follows [Keep a Ch
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-01
+
+### Added
+- `person.yaml` can have two optional fields: `email` and `about`, one short line like "Designer, Pune". Set them with `track --email` and `track --about`. Existing files work unchanged. Two active people can't have the same email.
+- `ladderline edit <person>` changes a name, email or About line. An empty value (`--email=`) clears it. The folder and ID never change.
+- The first word or words of a name find a person if only one matches ("Meera" finds "Meera Joshi"), and so does an email. The command says who it matched. `untrack --purge` never accepts part of a name.
+
+### Changed
+- Tracking a name that's already taken: a terminal asks for the full name, or for a team, job, city or email if both people have exactly the same name, and makes the ID itself. It checks with you before adding a name that shares no word with the one you started with. A script gets an error with an example. `--id` still works.
+- If several people match, a terminal shows a numbered list to pick from. Scripts still get an error that lists them.
+- `note-delete` finds the person before it asks you to confirm.
+- New look for the dashboard: larger text, stronger contrast, and its own font, which is included in the package. It works in narrow windows and when zoomed in, and the browser refuses to load anything from the internet.
+- The dashboard's people, notes and docs links work with the keyboard: Tab to reach them, Enter to open, with a clear outline around the one you're on. Screen readers announce them as buttons and links, and say which one is open.
+- On the dashboard, people who share a name are told apart by their About line or email. IDs are shown only if they have neither.
+- Plainer words on the dashboard: "Team member", "Skill", "No skill yet" and "Review period". Notes show the skill's name, and gaps in the Team grid say "None". Warnings say "unknown skill", and name the `tag:` line to fix in the file. Commands and files keep their words.
+
+### Security
+- An email never appears in a case, a prompt file or a filtered export. A full backup keeps it, and importing a filtered export, even with `--force`, never removes an email you saved.
+
 ## [0.2.1] - 2027-01-01
 
 ### Security
@@ -121,7 +140,8 @@ If you're coming from 0.1.x:
 - Fully local — plain YAML/Markdown files, no server, no database, no telemetry
 - Gaps are shown honestly, never smoothed over
 
-[Unreleased]: https://github.com/umbrova/ladderline/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/umbrova/ladderline/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/umbrova/ladderline/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/umbrova/ladderline/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/umbrova/ladderline/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/umbrova/ladderline/compare/v0.1.1...v0.1.2

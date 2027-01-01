@@ -1,6 +1,6 @@
 {
   "name": "@umbrova/ladderline",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Track career-ladder evidence, locally, as it happens. A local-first CLI for managers in any department — plain files, nothing sent anywhere, nothing invented.",
   "main": "index.js",
   "scripts": {

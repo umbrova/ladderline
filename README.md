@@ -77,8 +77,9 @@ Track anyone with `--as report | self | mentee | cross-team | peer` — the mech
 | `ladderline ladder list` | Show ladders registered in this workspace |
 | `ladderline ladder add <file>` | Register a ladder file |
 | `ladderline ladder remove <file> [--force]` | Remove a registered ladder |
-| `ladderline track <name> --ladder <file> --as <relationship> [--id <id>]` | Start tracking a person; `--id` picks the folder name, e.g. for a second person with the same name |
-| `ladderline untrack <name> [--purge]` | Stop tracking (archives by default; `--purge` permanently deletes, asks you to type the name, or the ID if the name is shared, to confirm) |
+| `ladderline track <name> --ladder <file> --as <relationship> [--email <email>] [--about <text>] [--id <id>]` | Start tracking a person. An email or a short About line (`"Designer, Pune"`) tells people with the same name apart |
+| `ladderline edit <person> [--name <name>] [--email <email>] [--about <text>]` | Change a person's name, email or About line; `--email=` or `--about=` with nothing after it clears it. Their folder never changes |
+| `ladderline untrack <name> [--purge]` | Stop tracking (archives by default; `--purge` permanently deletes, asks you to type the name, or the ID if the name is shared, to confirm; never takes part of a name) |
 | `ladderline repair` | Move files that 0.1.x left in the workspace root, `ladders/` or `archived/` into the right person's folder; you choose which notes |
 | `ladderline note <text> --person <name> [--tag <id> \| --notag] [--date <date>]` | Log a single evidence note |
 | `ladderline note-delete --person <name> --date <date> [--tag <id> \| --notag] [--filename <name>]` | Delete a single note (always asks to confirm) |
@@ -87,11 +88,13 @@ Track anyone with `--as report | self | mentee | cross-team | peer` — the mech
 | `ladderline cycle remove <name>` | Remove a defined cycle |
 | `ladderline case [name] --cycle <name> [--format docx\|md] [--all] [--as <relationship>] [--prompt]` | Assemble a case — one person, or `--all` for everyone |
 | `ladderline notag list [--person <name>]` | List notes not yet mapped to a competency |
-| `ladderline export [--person <name>] [--cycle <name>] [--since <date>]` | With no filters, back up every file in the workspace to a zip, archived people included (only Git's own `.git` files are skipped). With filters, zip only that slice, never archived people. Never overwrites a zip |
+| `ladderline export [--person <name>] [--cycle <name>] [--since <date>]` | With no filters, back up every file in the workspace to a zip, archived people included (only Git's own `.git` files are skipped). With filters, zip only that slice, never archived people or anyone's email. Never overwrites a zip |
 | `ladderline import <file.zip> [--force]` | Merge an export into the workspace here or above, or create one if there is none. Files that differ are skipped unless you add `--force`; if an ID belongs to different people, it stops and changes nothing |
 | `ladderline dashboard [--port <port>]` | Launch the local web dashboard |
 
-Wherever a command takes a person, you can give their name or `id:<id>` (their folder name), for example `--person "id:priya-mobile"`. If a name matches more than one person, the command changes nothing and lists them.
+Wherever a command takes a person, you can give their name, the first word or words of it (`"Meera"` finds Meera Joshi), their email, or `id:<id>` (their folder name). If several people match, you pick one from a numbered list; in a script, the command lists them, changes nothing and fails.
+
+An email never appears in a case, a prompt file or a filtered export. A full backup keeps it.
 
 Every command supports `--help`. Full details, file formats, and conventions live in the [wiki](../../wiki).
 

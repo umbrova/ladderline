@@ -8,6 +8,10 @@ function esc(value) {
   }[ch]));
 }
 
+// The dashboard's words for --as values. The command line and the files keep their own.
+const RELATIONSHIPS = { report: "Team member", self: "Self", mentee: "Mentee", "cross-team": "Cross-team", peer: "Peer" };
+const NO_SKILL = "No skill yet";
+
 // One problem with a file: "⚠ sarah-chen/x.md has an unknown tag …" and its suggestion.
 function problemHtml(p) {
   const where = p.file ? `<code>${esc(p.file)}</code> ` : "";
@@ -47,15 +51,13 @@ async function loadPeople() {
   const main = document.getElementById("main");
 
   if (people.length === 0) {
-    list.innerHTML = '<p style="font-size:12px;color:var(--muted);padding:0 4px;">No one tracked yet.</p>';
+    list.innerHTML = '<p class="subtitle">No one tracked yet.</p>';
     main.innerHTML = `
       <div class="empty-state-wrap">
         <div class="empty-state">
             No one tracked yet.<br/><br/>
             Run this in your terminal to get started:<br/>
-            <code style="display:inline-block; margin-top:8px; padding:6px 10px; background:#fff; border:1px solid var(--border); border-radius:6px; font-size:12px;">
-            ladderline track "Name" --ladder ${esc(ladderHint.value)} --as report
-            </code>
+            <code class="command">ladderline track "Name" --ladder ${esc(ladderHint.value)} --as report</code>
             ${ladderHint.tip ? `<br/><br/>${esc(ladderHint.tip)}` : ""}
         </div>
       </div>`;
@@ -63,10 +65,11 @@ async function loadPeople() {
   }
 
   list.innerHTML = people.map(p =>
-    `<div class="person-item" data-id="${esc(p.id)}">
-       <p class="person-name">${esc(p.label)}</p>
-       <p class="person-relationship">${esc(p.as)}${p.problem ? " · ⚠ ladder problem" : ""}</p>
-     </div>`
+    `<button type="button" class="person-item" data-id="${esc(p.id)}">
+       <span class="person-name">${esc(p.name)}</span>
+       ${p.detail ? `<span class="person-detail">${esc(p.detail)}</span>` : ""}
+       <span class="person-relationship">${esc(RELATIONSHIPS[p.as] ?? p.as)}${p.problem ? " · ⚠ ladder problem" : ""}</span>
+     </button>`
   ).join("");
 
   list.querySelectorAll(".person-item").forEach(el => {
@@ -76,15 +79,20 @@ async function loadPeople() {
   selectPerson(people[0].id);
 }
 
+// Marks the open person or docs page in its sidebar, for the eye and for screen readers.
+function markCurrent(el, isCurrent, kind) {
+  el.classList.toggle("active", isCurrent);
+  if (isCurrent) el.setAttribute("aria-current", kind);
+  else el.removeAttribute("aria-current");
+}
+
 let latestPersonRequest = null;
 
 // id is the person's ID (their folder name), never rebuilt from their name.
 async function selectPerson(id) {
   latestPersonRequest = id;
 
-  document.querySelectorAll(".person-item").forEach(el => {
-    el.classList.toggle("active", el.dataset.id === id);
-  });
+  document.querySelectorAll("#person-list .person-item").forEach(el => markCurrent(el, el.dataset.id === id, "true"));
 
   const res = await fetch(`/api/people/${encodeURIComponent(id)}/overview`);
   const data = await res.json();
@@ -116,7 +124,7 @@ async function selectPerson(id) {
       <h2>${esc(data.label ?? data.personName)}</h2>
       <span class="ladder-name">${esc(data.ladderName)}</span>
     </div>
-    <p class="subtitle">${esc(data.totalNotes)} note${data.totalNotes === 1 ? "" : "s"} logged, all time · ID: ${esc(data.id)}</p>
+    <p class="subtitle">${esc(data.totalNotes)} note${data.totalNotes === 1 ? "" : "s"} logged, all time</p>
     ${(data.problems ?? []).length ? `<div class="person-problems">${data.problems.map(problemHtml).join("")}</div>` : ""}
     ${rows}
   `;
@@ -141,7 +149,7 @@ async function loadTeamGrid() {
       const cell = row.cells[t.id];
       if (cell === null) return `<td class="cell-na">—</td>`;
       const zero = cell.noteCount === 0;
-      return `<td><span class="cell-count ${zero ? "zero" : ""}">${esc(cell.noteCount)}</span>${cell.lastDate ? ` <span class="last-date">(${esc(cell.lastDate)})</span>` : ""}</td>`;
+      return `<td><span class="cell-count ${zero ? "zero" : ""}">${zero ? "None" : esc(cell.noteCount)}</span>${cell.lastDate ? ` <span class="last-date">(${esc(cell.lastDate)})</span>` : ""}</td>`;
     }).join("");
     return `<tr><td>${esc(row.label)}</td>${cells}</tr>`;
   }).join("");
@@ -174,11 +182,11 @@ async function loadNotes(filters = {}) {
   } else {
     rows = notes.map((n, i) => n.problem ? `
         <div class="note-row problem expanded" data-idx="${i}">
-          <div class="note-row-summary">
+          <button type="button" class="note-row-summary" aria-expanded="true" aria-controls="note-${i}">
             <span><strong>⚠ ${esc(n.file)}</strong> — ${esc(n.personLabel)} — ${esc(n.problem.message)}</span>
-            <span class="note-row-chevron">▾</span>
-          </div>
-          <div class="note-row-raw">
+            <span class="note-row-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="note-row-raw" id="note-${i}">
             <div class="meta-grid">
               <div class="meta-item"><span class="meta-label">File</span><span class="meta-value">${esc(n.file)}</span></div>
               <div class="meta-item"><span class="meta-label">Problem</span><span class="meta-value">${esc(n.problem.message)}</span></div>
@@ -189,16 +197,16 @@ async function loadNotes(filters = {}) {
           </div>
         </div>` : `
         <div class="note-row" data-idx="${i}">
-          <div class="note-row-summary">
-            <span><strong>${esc(n.date)}</strong> — ${esc(n.personLabel)} — ${esc(n.tag ?? "(notag)")}</span>
-            <span class="note-row-chevron">▾</span>
-          </div>
-          <div class="note-row-raw">
+          <button type="button" class="note-row-summary" aria-expanded="false" aria-controls="note-${i}">
+            <span><strong>${esc(n.date)}</strong> — ${esc(n.personLabel)} — ${esc(n.tagName ?? n.tag ?? NO_SKILL)}</span>
+            <span class="note-row-chevron" aria-hidden="true">▾</span>
+          </button>
+          <div class="note-row-raw" id="note-${i}">
             <div class="meta-grid">
-              <div class="meta-item"><span class="meta-label">Person</span><span class="meta-value">${esc(n.personLabel)} · ID: ${esc(n.personId)}</span></div>
+              <div class="meta-item"><span class="meta-label">Person</span><span class="meta-value">${esc(n.personLabel)}</span></div>
               <div class="meta-item"><span class="meta-label">Filename</span><span class="meta-value">${esc(n.filename)}</span></div>
-              <div class="meta-item"><span class="meta-label">Tag</span><span class="meta-value">${esc(n.tag ?? "(none)")}</span></div>
-              <div class="meta-item"><span class="meta-label">Cycle</span><span class="meta-value">${esc(n.cycle ?? "(none)")}</span></div>
+              <div class="meta-item"><span class="meta-label">Skill</span><span class="meta-value">${esc(n.tagName ?? n.tag ?? NO_SKILL)}</span></div>
+              <div class="meta-item"><span class="meta-label">Review period</span><span class="meta-value">${esc(n.cycle ?? "None")}</span></div>
             </div>
             <div class="note-body">${esc(n.body)}</div>
           </div>
@@ -217,14 +225,17 @@ async function loadNotes(filters = {}) {
         <option value="">All people</option>
         ${personOptions}
       </select>
-      <label><input type="checkbox" id="filter-notag" ${noNotesAtAll} ${filters.notagOnly === "true" ? "checked" : ""} /> notag only</label>
+      <label><input type="checkbox" id="filter-notag" ${noNotesAtAll} ${filters.notagOnly === "true" ? "checked" : ""} /> ${NO_SKILL}</label>
       <button class="clear-btn" id="clear-filters" ${noNotesAtAll}>Clear filters</button>
     </div>
     ${rows}
   `;
 
   panel.querySelectorAll(".note-row").forEach(el => {
-    el.addEventListener("click", () => el.classList.toggle("expanded"));
+    // A click anywhere on the row works, and so does Enter on its button.
+    el.addEventListener("click", () => {
+      el.querySelector(".note-row-summary").setAttribute("aria-expanded", String(el.classList.toggle("expanded")));
+    });
   });
 
   document.getElementById("filter-person").addEventListener("change", (e) => {
@@ -249,7 +260,7 @@ async function loadInsights() {
   }
 
   const staleRows = data.goingStale.length === 0
-    ? '<p style="font-size:12px;color:var(--muted);">Nothing is stale — nice.</p>'
+    ? '<p class="subtitle">Nothing is stale — nice.</p>'
     : data.goingStale.slice(0, 10).map(s => `
         <div class="stale-row">
           <span>${esc(s.personLabel ?? s.personName)} — ${esc(s.tagName)}</span>
@@ -258,12 +269,12 @@ async function loadInsights() {
 
   const maxCount = Math.max(1, ...data.cadence.map(c => c.count));
   const chartBars = data.cadence.map(c => `
-    <div class="chart-bar" style="height:${esc((c.count / maxCount) * 100)}px;">
+    <div class="chart-bar" data-height="${esc((c.count / maxCount) * 100)}">
       <span class="bar-label">${esc(c.count)}</span>
     </div>`).join("");
 
   const readinessRows = data.cycleReadiness.length === 0
-    ? '<p style="font-size:12px;color:var(--muted);">No cycles defined yet.</p>'
+    ? '<p class="subtitle">No review periods defined yet.</p>'
     : data.cycleReadiness.map(c => `
         <div class="stale-row">
           <span>${esc(c.cycleName)}</span>
@@ -274,7 +285,7 @@ async function loadInsights() {
     <div class="insight-cards">
       <div class="insight-card">
         <p class="big">${esc(data.coverage.percent)}%</p>
-        <p class="label">Coverage (${esc(data.coverage.withEvidence)} of ${esc(data.coverage.total)} tag-slots have evidence)</p>
+        <p class="label">Coverage (${esc(data.coverage.withEvidence)} of ${esc(data.coverage.total)} skills have evidence)</p>
       </div>
       <div class="insight-card">
         <p class="big">${esc(data.goingStale.length)}</p>
@@ -286,11 +297,13 @@ async function loadInsights() {
     ${staleRows}
 
     <p class="insight-section-title">Logging cadence (notes per week)</p>
-    <div class="chart">${chartBars || '<p style="font-size:12px;color:var(--muted);">No notes logged yet.</p>'}</div>
+    <div class="chart">${chartBars || '<p class="subtitle">No notes logged yet.</p>'}</div>
 
-    <p class="insight-section-title">Cycle readiness</p>
+    <p class="insight-section-title">Review period readiness</p>
     ${readinessRows}
   `;
+  // Set here because a style attribute in the HTML would be refused (see the server's Content-Security-Policy).
+  panel.querySelectorAll(".chart-bar").forEach(bar => { bar.style.height = `${bar.dataset.height}px`; });
 }
 
 async function loadStaleBanner() {
@@ -299,10 +312,10 @@ async function loadStaleBanner() {
   const banner = document.getElementById("stale-banner");
 
   if (data.goingStale.length === 0) {
-    banner.style.display = "none";
+    banner.hidden = true;
     return;
   }
-  banner.style.display = "inline-flex";
+  banner.hidden = false;
   banner.innerHTML = `⚠ ${esc(data.goingStale.length)}`;
   banner.title = `${data.goingStale.length} stale — click to view`;
   banner.onclick = () => document.querySelector('.tab-btn[data-tab="insights"]').click();
@@ -323,18 +336,24 @@ function loadDocs() {
 
   const list = document.getElementById("docs-list");
   list.innerHTML = DOC_PAGES.map(p =>
-    `<div class="person-item" data-doc="${p.file}"><p class="person-name">${p.label}</p></div>`
+    `<a href="#docs/${p.file}" class="person-item" data-doc="${p.file}"><span class="person-name">${p.label}</span></a>`
   ).join("");
 
   list.querySelectorAll("[data-doc]").forEach(el => {
-    el.addEventListener("click", () => selectDoc(el.dataset.doc));
+    el.addEventListener("click", (e) => {
+      e.preventDefault();
+      selectDoc(el.dataset.doc);
+    });
   });
 
-  document.getElementById("docs-content").addEventListener("click", (e) => {
+  const content = document.getElementById("docs-content");
+  content.addEventListener("click", async (e) => {
     const link = e.target.closest("a");
     if (link && link.getAttribute("href")?.startsWith("#docs/")) {
       e.preventDefault();
-      selectDoc(link.getAttribute("href").replace("#docs/", ""));
+      await selectDoc(link.getAttribute("href").replace("#docs/", ""));
+      // The link is gone with its page, so continue from the top of the new one.
+      content.focus();
     }
   });
 
@@ -342,9 +361,7 @@ function loadDocs() {
 }
 
 async function selectDoc(pageName) {
-  document.querySelectorAll("#docs-list [data-doc]").forEach(el => {
-    el.classList.toggle("active", el.dataset.doc === pageName);
-  });
+  document.querySelectorAll("#docs-list [data-doc]").forEach(el => markCurrent(el, el.dataset.doc === pageName, "page"));
 
   const res = await fetch(`/docs/${pageName}.html`);
   const content = document.getElementById("docs-content");

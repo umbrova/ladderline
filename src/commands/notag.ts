@@ -1,16 +1,19 @@
 import { findWorkspaceRoot } from "../core/workspace.js";
 import { listNotagNotes, listNoteProblems } from "../core/notes.js";
-import { listPeople } from "../core/people.js";
+import { listPeople, personRef } from "../core/people.js";
+import { pickPerson } from "./pick-person.js";
 import { printErrorAndSetExitCode, printFileWarnings } from "./output.js";
 
-export function runNotagList(options: { person?: string }): void {
+export async function runNotagList(options: { person?: string }): Promise<void> {
   try {
     const workspace = findWorkspaceRoot();
-    // Both throw for an unknown or ambiguous --person, before anything is printed.
-    const notes = listNotagNotes(workspace, options.person);
+    const picked = options.person ? await pickPerson(workspace, options.person) : undefined;
+    if (options.person && !picked) return;
+    const person = picked && personRef(picked);
+    const notes = listNotagNotes(workspace, person);
     const problems = [
-      ...(options.person ? [] : listPeople(workspace).warnings),
-      ...listNoteProblems(workspace, { person: options.person }),
+      ...(person ? [] : listPeople(workspace).warnings),
+      ...listNoteProblems(workspace, { person }),
     ];
 
     if (notes.length === 0) {

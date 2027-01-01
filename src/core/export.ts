@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import AdmZip from "adm-zip";
 import { listTrackedPeople, resolvePerson } from "./people.js";
+import { withoutEmail } from "./person-file.js";
 import { readPersonNotes } from "./notes.js";
 import { assertSafeCycleName, listCycles, noteBelongsToCycle, type CycleRecord } from "./cycles.js";
 import { assertValidDate } from "./dates.js";
@@ -10,7 +11,7 @@ import { gitRootOf } from "./safe-path.js";
 import { CycleNotFoundError, LadderlineError, NothingMatchedError } from "./errors.js";
 
 export interface ExportFilters {
-  /** A name or id:<id>. An unknown or ambiguous person is an error. */
+  /** A name, an email or id:<id>. An unknown or ambiguous person is an error. */
   person?: string;
   cycle?: string;
   since?: string;
@@ -44,6 +45,13 @@ export function listWorkspaceFiles(workspacePath: string): { files: string[]; le
   };
   visit("");
   return { files: files.sort(), leftOut, git };
+}
+
+/** Unchanged bytes if there's no email to leave out. */
+function withoutEmailBytes(bytes: Buffer): Buffer {
+  const raw = bytes.toString("utf-8");
+  const text = withoutEmail(raw);
+  return text === raw ? bytes : Buffer.from(text, "utf-8");
 }
 
 /** With no filters, a complete backup: every file as it is, except git's own. With filters, a slice of the active people. */
@@ -93,7 +101,9 @@ export function buildExportZip(workspacePath: string, filters: ExportFilters): A
     if (files.length === 0 && filters.person === undefined) continue;
 
     // The folder name is the person's ID, unchanged.
-    for (const file of ["person.yaml", ...files]) add(`${person.id}/${file}`);
+    // A filtered export is for sharing, so it never has the person's email.
+    zip.addFile(`${ROOT}/${person.id}/person.yaml`, withoutEmailBytes(readFileSync(join(person.dir, "person.yaml"))));
+    for (const file of files) add(`${person.id}/${file}`);
     try {
       includedLadders.add(basename(ladderFilePath(workspacePath, person.record.ladder)));
     } catch (err) {
@@ -103,7 +113,7 @@ export function buildExportZip(workspacePath: string, filters: ExportFilters): A
   }
   // One person with no notes yet is still a match for --person alone.
   if (noteCount === 0 && (cycle || filters.since !== undefined)) {
-    const used = [filters.person && `--person "${filters.person}"`, cycle && `--cycle "${cycle.name}"`, filters.since && `--since ${filters.since}`];
+    const used = [filters.person && `--person "${people[0].record.name}"`, cycle && `--cycle "${cycle.name}"`, filters.since && `--since ${filters.since}`];
     throw new NothingMatchedError(`No notes match ${used.filter(Boolean).join(" and ")}, so no zip was written.`);
   }
   for (const ladder of includedLadders) add(`ladders/${ladder}`);

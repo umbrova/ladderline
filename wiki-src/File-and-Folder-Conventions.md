@@ -24,12 +24,12 @@ ladderline/
 
 | What | Rule | Example |
 |---|---|---|
-| Person folder name (the person's **ID**) | the name in NFC, lowercased, keeping letters, marks and digits from any script and turning everything else into `-`; at most 60 characters, never cutting a letter from its marks; `-2`, `-3`... if the ID is taken (archived IDs included); empty IDs, `ladders`, `archived` and Windows device names (`con`, `nul`, `aux`, `prn`, `com1`–`com9`, `lpt1`–`lpt9`) can't be used; `track --id` picks one by hand | `"John Doe"` → `john-doe/`, `"प्रिया"` → `प्रिया/` |
+| Person folder name (the person's **ID**) | the name in NFC, lowercased, keeping letters, marks and digits from any script and turning everything else into `-`; at most 60 characters, never cutting a letter from its marks; `-2`, `-3`... if the ID is taken (archived IDs included); empty IDs, `ladders`, `archived` and Windows device names (`con`, `nul`, `aux`, `prn`, `com1`–`com9`, `lpt1`–`lpt9`) can't be used; an automatic number for a second person with the same name; `track --id` picks one by hand | `"John Doe"` → `john-doe/`, `"प्रिया"` → `प्रिया/` |
 | Note filename | `<date>-<tag>.md`; if a second note shares the same date+tag, append `-2`, `-3`, etc. | `2026-02-10-working-with-others.md`, `2026-02-10-working-with-others-2.md` |
 | Tag IDs | kebab-case (see [[Naming-Conventions]]) | `working-with-others`, not `working_with_others` |
 | Cycle names | `<year>-Q<n>` recommended; any single safe folder name is accepted (no `/ \ : * ? " < > \|`, not only dots, no trailing dot or space), since it becomes a folder under `cases/` | `2026-Q1` |
 
-**The folder name is the ID.** Ladderline finds people by reading the folders and each `person.yaml`, never by rebuilding an ID from the name, and it never renames a folder. Folders made by 0.1.x keep their old IDs (`"José"` stays in `jos/`). IDs are compared in NFC and ignoring case, as Windows and macOS do for folder names, so `Priya/` and `priya/` count as the same ID. Two people can share a name; their IDs tell them apart.
+**The folder name is the ID.** Ladderline finds people by reading the folders and each `person.yaml`, never by rebuilding an ID from the name, and it never renames a folder. Folders made by 0.1.x keep their old IDs (`"José"` stays in `jos/`). IDs are compared in NFC and ignoring case, as Windows and macOS do for folder names, so `Priya/` and `priya/` count as the same ID. Two people can share a name. Ladderline shows their About line or email to tell them apart, or the ID if they have neither.
 
 The **filename is a convenience for browsing on disk** — the frontmatter inside each file is the actual source of truth. Renaming a note file doesn't change what it means to Ladderline; editing its frontmatter does.
 
@@ -54,9 +54,13 @@ New workspaces get `any-role-ladder.yaml` and `engineering-ladder.yaml`. Workspa
 
 ```yaml
 name: "John Doe"
+email: john@example.com        # optional
+about: "Designer, Pune"        # optional
 ladder: any-role-ladder.yaml
 as: report
 ```
+
+`email` and `about` are optional, so files made by older versions work unchanged. `about` is one short line. They tell people with the same name apart, and an email also finds a person in any command. Two active people can't have the same email; if files edited by hand do, the dashboard shows a warning. The email never appears in a case, a prompt file or a filtered export. Change these fields with `ladderline edit`, or by hand.
 
 `ladder` is the name of a file directly inside `ladders/`. A path to anywhere else, or to a subfolder, is refused with a warning for that person.
 

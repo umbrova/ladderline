@@ -36,6 +36,11 @@ export interface Note {
   body: string;
 }
 
+export interface ProblemText {
+  message: string;
+  suggestion?: string;
+}
+
 /** A note file that can't be used, and why. It's left out of cases and counts, but always reported. */
 export interface NoteProblem {
   personId: string;
@@ -45,6 +50,8 @@ export interface NoteProblem {
   file: string;
   message: string;
   suggestion?: string;
+  /** The same in the dashboard's words, where they differ. */
+  onDashboard?: ProblemText;
   /** The note's text, when it could be read, so the dashboard can still show it. */
   body?: string;
   date?: string;
@@ -85,18 +92,27 @@ export function parseNoteText(raw: string): ParsedNote {
 }
 
 /** Checks a parsed note's fields. validTags is the person's ladder, or undefined if it can't be loaded. */
-function checkFields(fields: Record<string, unknown>, validTags?: string[]): { frontmatter?: NoteFrontmatter; message?: string; suggestion?: string } {
+function checkFields(fields: Record<string, unknown>, validTags?: string[]): { frontmatter?: NoteFrontmatter; message?: string; suggestion?: string; onDashboard?: ProblemText } {
   const { date, tag, cycle, person } = fields;
   if (date === undefined || date === null || date === "") return { message: "has no date" };
   if (typeof date !== "string" || !isValidDate(date)) {
     return { message: `has an invalid date "${String(date)}"`, suggestion: "Use a real date in YYYY-MM-DD form, for example date: 2026-02-10." };
   }
-  if (tag !== undefined && tag !== null && typeof tag !== "string") return { message: `has a tag that isn't text: ${JSON.stringify(tag)}` };
+  // The dashboard says "skill", but the file to fix has a tag: field.
+  const fix = "Fix the tag: line in the file.";
+  if (tag !== undefined && tag !== null && typeof tag !== "string") {
+    const value = JSON.stringify(tag);
+    return { message: `has a tag that isn't text: ${value}`, onDashboard: { message: `has a skill that isn't text: ${value}`, suggestion: fix } };
+  }
   if (typeof tag === "string" && validTags && !validTags.includes(tag)) {
     const closest = findClosestMatch(tag, validTags);
     return {
       message: `has an unknown tag "${tag}"`,
       suggestion: closest ? `Did you mean: ${closest}?` : `Tags on this person's ladder: ${validTags.join(", ")}`,
+      onDashboard: {
+        message: `has an unknown skill "${tag}"`,
+        suggestion: closest ? `Did you mean: ${closest}? ${fix}` : `Skills on this person's ladder: ${validTags.join(", ")}. ${fix}`,
+      },
     };
   }
   return {
@@ -164,7 +180,7 @@ export function readPersonNotes(workspacePath: string, person: Person): { notes:
     const checked = checkFields(parsed.fields, validTags);
     if (!checked.frontmatter) {
       const date = typeof parsed.fields.date === "string" ? parsed.fields.date : undefined;
-      problems.push(problem(checked.message!, { suggestion: checked.suggestion, body: parsed.body, date }));
+      problems.push(problem(checked.message!, { suggestion: checked.suggestion, onDashboard: checked.onDashboard, body: parsed.body, date }));
       continue;
     }
     notes.push({ filename, frontmatter: checked.frontmatter, body: parsed.body });
@@ -197,7 +213,7 @@ export interface ListedNote {
   frontmatter: NoteFrontmatter;
   body: string;
   /** Set only for a note that can't be used (with includeProblems). */
-  problem?: { message: string; suggestion?: string };
+  problem?: ProblemText & { onDashboard?: ProblemText };
 }
 
 /**
@@ -233,7 +249,7 @@ export function listAllNotes(
           file: p.file,
           frontmatter: { date: p.date ?? "" },
           body: p.body ?? "",
-          problem: { message: p.message, suggestion: p.suggestion },
+          problem: { message: p.message, suggestion: p.suggestion, onDashboard: p.onDashboard },
         });
       }
     }
